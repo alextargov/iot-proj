@@ -11,6 +11,11 @@ import (
 type ApplicationSpec struct {
 	// ApplicationID is the unique identifier for the application
 	ApplicationID string `json:"application_id,omitempty"`
+	// RunID changes for every trigger, including retries with identical source.
+	// +kubebuilder:validation:MaxLength=63
+	// +kubebuilder:validation:Pattern=`^[a-z0-9]([-a-z0-9]*[a-z0-9])?$`
+	RunID    string `json:"run_id,omitempty"`
+	TenantID string `json:"tenant_id,omitempty"`
 
 	// WidgetID is the ID of the widget that owns this application
 	// +kubebuilder:validation:Required
@@ -66,6 +71,7 @@ type ErrorState struct {
 
 // ApplicationStatus defines the observed state of Application
 type ApplicationStatus struct {
+	RunID              string      `json:"run_id,omitempty"`
 	Phase              State       `json:"phase,omitempty"`
 	Error              ErrorState  `json:"error,omitempty"`
 	InitializedAt      metav1.Time `json:"initialized_at,omitempty"`

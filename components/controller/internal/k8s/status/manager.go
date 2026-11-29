@@ -9,6 +9,7 @@ import (
 	ctrl "sigs.k8s.io/controller-runtime"
 	"time"
 
+	kubeerrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/util/retry"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -34,6 +35,7 @@ type Function interface {
 
 type PodManager interface {
 	Get(ctx context.Context, name, namespace string) (*v1.Pod, error)
+	List(ctx context.Context, namespace, selector string) (*v1.PodList, error)
 }
 
 type DeploymentManager interface {
@@ -70,16 +72,14 @@ func (m *manager) Initialize(ctx context.Context, application *v1alpha1.Applicat
 	}
 
 	status := &application.Status
-	if status.ObservedGeneration != nil && application.ObjectMeta.Generation == *status.ObservedGeneration {
+	if status.ObservedGeneration != nil && application.ObjectMeta.Generation == *status.ObservedGeneration && status.RunID == application.Spec.RunID {
 		return nil
 	}
 
 	logUpdateStatusWith(v1alpha1.StateInitial)
 	return m.updateStatusFunc(ctx, application, func(application *v1alpha1.Application) {
-		status := &application.Status
-		status.ObservedGeneration = &application.Generation
-		status.Phase = v1alpha1.StateInitial
-		status.InitializedAt = metav1.Now()
+		generation := application.Generation
+		application.Status = v1alpha1.ApplicationStatus{ObservedGeneration: &generation, RunID: application.Spec.RunID, Phase: v1alpha1.StateInitial, InitializedAt: metav1.Now()}
 	})
 }
 
@@ -143,16 +143,27 @@ func (m *manager) ObtainCode(ctx context.Context, application *v1alpha1.Applicat
 // whether the reconciler should requeue (build still in progress) or proceed (build complete).
 // This replaces the blocking WatchBuildReady method with a non-blocking check pattern.
 func (m *manager) CheckBuildReady(ctx context.Context, application *v1alpha1.Application) (*RequeueResult, error) {
-	builderName := application.Name + "-builder"
+	builderName := v1alpha1.BuilderName(application)
+	if timedOut(application) {
+		return &RequeueResult{}, m.fail(ctx, application, v1alpha1.BuildErrorType, "Build timed out after 15 minutes")
+	}
 
 	pod, err := m.podMgr.Get(ctx, builderName, application.Namespace)
 	if err != nil {
 		log.Error(err, fmt.Sprintf("Could not get builder pod %s", builderName))
-		// Requeue to check again later
+		if !kubeerrors.IsNotFound(err) {
+			return nil, err
+		}
 		return &RequeueResult{Requeue: true, RequeueAfter: m.reconnectInterval}, nil
 	}
 
 	log.Info(fmt.Sprintf("Builder pod %s phase: %s", builderName, pod.Status.Phase))
+	if pod.Labels[v1alpha1.RunLabel] != v1alpha1.ExecutionKey(application) {
+		return nil, fmt.Errorf("builder run mismatch")
+	}
+	if reason := podFailure(pod); reason != "" {
+		return &RequeueResult{}, m.fail(ctx, application, v1alpha1.BuildErrorType, "Build failed: "+reason)
+	}
 
 	switch pod.Status.Phase {
 	case v1.PodSucceeded:
@@ -188,11 +199,7 @@ func (m *manager) Deploy(ctx context.Context, application *v1alpha1.Application)
 		return err
 	}
 
-	log.Info("Deleting image builder")
-	if err := m.function.DeleteImageBuilder(ctx, application.Name, application.Namespace); err != nil {
-		log.Error(err, fmt.Sprintf("while deleting image builder pod with name \"%s\"", application.Name))
-		return err
-	}
+	// Keep the builder pod for bounded log retrieval; the builder prunes old runs.
 
 	log.Info("Creating Function Deployment")
 	if err := m.function.PushFunctionDeploymentWithOwner(ctx, application); err != nil {
@@ -236,16 +243,44 @@ func (m *manager) DeploymentError(ctx context.Context, application *v1alpha1.App
 // whether the reconciler should requeue (deployment not ready) or proceed (deployment ready).
 // This replaces the blocking WatchDeployReady method with a non-blocking check pattern.
 func (m *manager) CheckDeployReady(ctx context.Context, application *v1alpha1.Application) (*RequeueResult, error) {
+	if timedOut(application) {
+		return &RequeueResult{}, m.DeploymentError(ctx, application, "Deployment timed out after 15 minutes")
+	}
 	deployment, err := m.deploymentMgr.Get(ctx, application.Name, application.Namespace)
 	if err != nil {
 		log.Error(err, fmt.Sprintf("Could not get deployment %s", application.Name))
-		// Requeue to check again later
+		if !kubeerrors.IsNotFound(err) {
+			return nil, err
+		}
 		return &RequeueResult{Requeue: true, RequeueAfter: m.reconnectInterval}, nil
 	}
 
 	log.Info(fmt.Sprintf("Deployment %s: available replicas %d", application.Name, deployment.Status.AvailableReplicas))
+	// Old availability AND old failure conditions belong to the previous
+	// rollout. Do not fail a retry before the Deployment controller observes it.
+	if deployment.Spec.Template.Labels[v1alpha1.RunLabel] != v1alpha1.ExecutionKey(application) || deployment.Status.ObservedGeneration < deployment.Generation {
+		return &RequeueResult{Requeue: true, RequeueAfter: m.reconnectInterval}, nil
+	}
 
-	if deployment.Status.AvailableReplicas >= int32(1) {
+	for _, condition := range deployment.Status.Conditions {
+		if condition.Type == appsv1.DeploymentProgressing && condition.Status == v1.ConditionFalse && condition.Reason == "ProgressDeadlineExceeded" {
+			return &RequeueResult{}, m.DeploymentError(ctx, application, "Deployment progress deadline exceeded")
+		}
+	}
+	pods, err := m.podMgr.List(ctx, application.Namespace, v1alpha1.RunLabel+"="+v1alpha1.ExecutionKey(application)+","+v1alpha1.WidgetLabel+"="+application.Spec.WidgetID+","+v1alpha1.ComponentLabel+"=workload")
+	if err != nil {
+		return nil, err
+	}
+	for i := range pods.Items {
+		if reason := podFailure(&pods.Items[i]); reason != "" {
+			return &RequeueResult{}, m.DeploymentError(ctx, application, "Workload failed: "+reason)
+		}
+	}
+	desired := int32(application.Spec.ReplicasCount)
+	if deployment.Status.UpdatedReplicas >= desired && deployment.Status.AvailableReplicas >= desired && deployment.Status.Replicas == desired {
+		if application.Status.Phase == v1alpha1.StateDeploymentReady {
+			return &RequeueResult{}, nil
+		}
 		// Deployment is ready
 		logUpdateStatusWith(v1alpha1.StateDeploymentReady)
 		if err := m.updateStatusFunc(ctx, application, func(application *v1alpha1.Application) {
@@ -264,17 +299,52 @@ func (m *manager) CheckDeployReady(ctx context.Context, application *v1alpha1.Ap
 }
 
 func (m *manager) updateStatusFunc(ctx context.Context, application *v1alpha1.Application, statusUpdaterFunc statusUpdaterFunc) error {
+	generation, runID := application.Generation, application.Spec.RunID
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
-		if err := application.Validate(); err != nil {
+		latest := &v1alpha1.Application{}
+		if err := m.mgrClient.Get(ctx, client.ObjectKeyFromObject(application), latest); err != nil {
 			return err
 		}
+		if latest.Generation != generation || latest.Spec.RunID != runID {
+			return fmt.Errorf("application was superseded during reconciliation")
+		}
+		statusUpdaterFunc(latest)
+		if err := m.mgrClient.Status().Update(ctx, latest); err != nil {
+			return err
+		}
+		application.Status = latest.Status
+		application.ResourceVersion = latest.ResourceVersion
+		return nil
+	})
+}
 
-		statusUpdaterFunc(application)
+func timedOut(application *v1alpha1.Application) bool {
+	return application.Status.Phase != v1alpha1.StateDeploymentReady && !application.Status.InitializedAt.IsZero() && time.Since(application.Status.InitializedAt.Time) > 15*time.Minute
+}
 
-		// The following error might be observed if we try to update an application that was retrieved from an outdated K8s client cache:
-		// "the object has been modified; please apply your changes to the latest version and try again"
-		// The error is expected, and should be ignored - kubernetes-sigs/controller-runtime#1464
-		return m.mgrClient.Status().Update(ctx, application)
+// Reasons only: termination messages may contain source code or credentials.
+func podFailure(pod *v1.Pod) string {
+	for _, container := range append(pod.Status.InitContainerStatuses, pod.Status.ContainerStatuses...) {
+		if state := container.State.Terminated; state != nil && state.ExitCode != 0 {
+			return fmt.Sprintf("container terminated (%s, exit %d)", state.Reason, state.ExitCode)
+		}
+		if state := container.State.Waiting; state != nil {
+			switch state.Reason {
+			case "CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError", "InvalidImageName":
+				return state.Reason
+			}
+		}
+	}
+	if pod.Status.Phase == v1.PodFailed {
+		return "pod failed"
+	}
+	return ""
+}
+
+func (m *manager) fail(ctx context.Context, application *v1alpha1.Application, kind v1alpha1.ErrorType, message string) error {
+	return m.updateStatusFunc(ctx, application, func(app *v1alpha1.Application) {
+		app.Status.Phase = v1alpha1.StateError
+		app.Status.Error = v1alpha1.ErrorState{Type: kind, Message: message}
 	})
 }
 

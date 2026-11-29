@@ -30,17 +30,48 @@ spec:
           spec:
             description: ApplicationSpec defines the desired state of Application
             properties:
-              nodeVersion:
+              application_id:
                 type: string
-              replicasCount:
+              run_id:
+                maxLength: 63
+                pattern: '^[a-z0-9]([-a-z0-9]*[a-z0-9])?$'
+                type: string
+              tenant_id:
+                type: string
+              widget_id:
+                minLength: 1
+                type: string
+              workspace:
+                type: string
+              node_version:
+                default: "18"
+                type: string
+              replicas_count:
+                default: 1
+                minimum: 0
+                maximum: 10
                 type: integer
-              sourceCode:
+              source_code:
+                minLength: 1
                 type: string
+            required:
+            - source_code
+            - widget_id
             type: object
           status:
             description: ApplicationStatus defines the observed state of Application
             properties:
               error:
+                type: object
+                properties:
+                  type:
+                    type: string
+                    enum:
+                    - Build Error
+                    - Deployment Error
+                  message:
+                    type: string
+              run_id:
                 type: string
               initialized_at:
                 format: date-time
@@ -54,9 +85,9 @@ spec:
                 - Code Obtained
                 - Build Started
                 - Build Ready
-                - Image Ready
                 - Deployment Ready
                 - Deployment Started
+                - Error
                 type: string
             type: object
         type: object
