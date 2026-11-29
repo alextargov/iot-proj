@@ -1,33 +1,85 @@
-<div class="app__wrapper">
-    <aside class="app__left-panel">
+<button type="button" class="app__skip-link" (click)="skipToMainContent()">{{ 'Skip to main content' | t }}</button>
+<div
+    class="app__wrapper"
+    [class.app__wrapper--handset]="isHandset"
+    [class.app__wrapper--sidebar-open]="sidebarOpen"
+    [class.app__wrapper--kiosk]="isKiosk"
+>
+    @if (isHandset) {
+        <button
+            mat-icon-button
+            class="app__menu-toggle"
+            (click)="toggleSidebar()"
+            [attr.aria-label]="(sidebarOpen ? 'Close navigation menu' : 'Open navigation menu') | t"
+            [attr.aria-expanded]="sidebarOpen"
+        >
+            <mat-icon>{{ sidebarOpen ? 'close' : 'menu' }}</mat-icon>
+        </button>
+
+        @if (sidebarOpen) {
+            <button type="button" tabindex="-1"
+                class="app__backdrop"
+                (click)="toggleSidebar()"
+                aria-hidden="true"
+            ></button>
+        }
+    }
+
+    <aside class="app__left-panel" [attr.inert]="isHandset && !sidebarOpen ? '' : null" [attr.aria-label]="'Main navigation' | t">
         <div class="app__user-info">
             <div class="app__user-header">
                 <div class="app__user-details">
-                    <h4 class="name">John Smith</h4>
-                    <p class="designation">Software Engineer</p>
+                    <h4 class="name">{{ currentUsername || ('Guest' | t) }}</h4>
+                    @if (currentUserRole) {
+                        <p class="designation">{{ currentUserRole | t }}</p>
+                    }
                 </div>
                 @if (isLoggedIn) {
-                    <button mat-icon-button class="app__logout-btn" (click)="onLogoutClick()" matTooltip="Logout">
+                    <app-connection-status class="app__conn-status"></app-connection-status>
+                    <button
+                        mat-icon-button
+                        class="app__theme-btn"
+                        (click)="toggleTheme()"
+                        [matTooltip]="(theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode') | t"
+                        [attr.aria-label]="(theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode') | t"
+                    >
+                        <mat-icon>{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+                    </button>
+                    <button mat-icon-button class="app__logout-btn" (click)="onLogoutClick()" [matTooltip]="'Logout' | t" [attr.aria-label]="'Logout' | t">
                         <mat-icon>logout</mat-icon>
                     </button>
                 }
             </div>
         </div>
 
+        <div class="app__selectors">
+            <label for="app-language">{{ 'Language' | t }}</label>
+            <select id="app-language" [ngModel]="i18n.locale" (ngModelChange)="setLocale($event)"><option value="en">English</option><option value="de">Deutsch</option></select>
+            @if (isLoggedIn) {
+                <label for="app-workspace">{{ 'Workspace' | t }}</label>
+                <select id="app-workspace" #workspaceSelection="ngModel" [ngModel]="workspaceContext.id" (ngModelChange)="selectWorkspace($event, workspaceSelection)" [disabled]="workspaceLoading || workspaceError">
+                    @for (workspace of workspaces; track workspace.id) { <option [value]="workspace.id">{{ workspace.isPersonal ? ('Personal workspace' | t) : workspace.name }} · {{ workspace.role }}</option> }
+                </select>
+                @if (workspaceLoading) { <p role="status">{{ 'Loading…' | t }}</p> }
+                @if (workspaceError) { <p role="alert">{{ 'Failed to load data. Please try again.' | t }}</p><button mat-button (click)="loadWorkspaces()">{{ 'Retry' | t }}</button> }
+            }
+            @if (i18n.locale === 'de') { <small>{{ 'User content, server messages and external editors are not translated.' | t }}</small> }
+        </div>
+
         @if (!isLoggedIn) {
             <button mat-button class="menu-button" (click)="onLoginClick()">
                 <mat-icon>login</mat-icon>
-                <span>Login</span>
+                <span>{{ 'Login' | t }}</span>
             </button>
         }
 
         @if (isLoggedIn) {
-            <nav class="app__nav">
+            <nav class="app__nav" [attr.aria-label]="'Main navigation' | t">
                 <mat-divider></mat-divider>
 
-                <button mat-button class="menu-button" routerLink="/home" routerLinkActive="menu-button--active">
+                <button mat-button class="menu-button" routerLink="/home" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>home</mat-icon>
-                    <span>Home</span>
+                    <span>{{ 'Home' | t }}</span>
                 </button>
 
                 <!-- Dashboards Submenu -->
@@ -35,83 +87,105 @@
                     <mat-expansion-panel-header>
                         <mat-panel-title>
                             <mat-icon>dashboard</mat-icon>
-                            <span>Dashboards</span>
+                            <span>{{ 'Dashboards' | t }}</span>
                         </mat-panel-title>
                     </mat-expansion-panel-header>
 
                     <div class="dashboard-submenu__content">
                         @for (layout of dashboardLayouts; track layout.id) {
                             <div class="dashboard-submenu__item"
-                                 [class.dashboard-submenu__item--active]="currentDashboardId === layout.id"
-                                 (click)="navigateToDashboard(layout.id)">
-                                <div class="dashboard-submenu__item-info">
+                                 [class.dashboard-submenu__item--active]="currentDashboardId === layout.id">
+                                <button mat-button class="dashboard-submenu__item-info" (click)="navigateToDashboard(layout.id)" [attr.aria-current]="currentDashboardId === layout.id ? 'page' : null">
                                     @if (layout.isDefault) {
                                         <mat-icon class="dashboard-submenu__item-icon dashboard-submenu__item-icon--default">star</mat-icon>
                                     } @else {
                                         <mat-icon class="dashboard-submenu__item-icon">dashboard_customize</mat-icon>
                                     }
                                     <span class="dashboard-submenu__item-name">{{ layout.name }}</span>
-                                </div>
+                                </button>
+                                @if (canWrite) {
                                 <div class="dashboard-submenu__item-actions">
                                     <button mat-icon-button
                                             [matMenuTriggerFor]="dashboardMenu"
                                             (click)="$event.stopPropagation()"
-                                            class="dashboard-submenu__item-menu-btn">
+                                            class="dashboard-submenu__item-menu-btn" [attr.aria-label]="('Dashboard actions' | t) + ': ' + layout.name">
                                         <mat-icon>more_vert</mat-icon>
                                     </button>
                                     <mat-menu #dashboardMenu="matMenu">
+                                        <button mat-menu-item (click)="renameDashboard(layout, $event)">
+                                            <mat-icon>edit</mat-icon>
+                                            <span>{{ 'Rename' | t }}</span>
+                                        </button>
                                         @if (!layout.isDefault) {
                                             <button mat-menu-item (click)="setAsDefault(layout, $event)">
                                                 <mat-icon>star_outline</mat-icon>
-                                                <span>Set as Default</span>
+                                                <span>{{ 'Set as Default' | t }}</span>
                                             </button>
                                         }
                                         <button mat-menu-item
                                                 (click)="deleteDashboard(layout, $event)"
                                                 [disabled]="dashboardLayouts.length <= 1">
                                             <mat-icon>delete</mat-icon>
-                                            <span>Delete</span>
+                                            <span>{{ 'Delete' | t }}</span>
                                         </button>
                                     </mat-menu>
                                 </div>
+                                }
                             </div>
                         }
 
                         @if (dashboardLayouts.length === 0) {
-                            <div class="dashboard-submenu__empty">No dashboards yet</div>
+                            <div class="dashboard-submenu__empty">{{ 'No dashboards yet' | t }}</div>
                         }
 
-                        <button mat-button class="menu-button dashboard-submenu__add-btn" (click)="createNewDashboard()">
+                        <button mat-button class="menu-button dashboard-submenu__add-btn" (click)="createNewDashboard()" [disabled]="!canWrite">
                             <mat-icon>add</mat-icon>
-                            <span>New Dashboard</span>
+                            <span>{{ 'New Dashboard' | t }}</span>
                         </button>
                     </div>
                 </mat-expansion-panel>
 
-                <button mat-button class="menu-button" routerLink="/widgets" routerLinkActive="menu-button--active">
+                <button mat-button class="menu-button" routerLink="/widgets" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>widgets</mat-icon>
-                    <span>Widgets</span>
+                    <span>{{ 'Widgets' | t }}</span>
                 </button>
 
                 <mat-divider></mat-divider>
 
-                <button mat-button class="menu-button" routerLink="/devices" routerLinkActive="menu-button--active">
+                <button mat-button class="menu-button" routerLink="/devices" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>memory</mat-icon>
-                    <span>Devices</span>
+                    <span>{{ 'Devices' | t }}</span>
                 </button>
-                <button mat-button class="menu-button" routerLink="/alerts" routerLinkActive="menu-button--active">
+                <button mat-button class="menu-button" routerLink="/device-tools/groups" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page"><mat-icon>folder</mat-icon><span>{{ 'Device groups' | t }}</span></button>
+                <button mat-button class="menu-button" routerLink="/device-tools/simulators" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page"><mat-icon>science</mat-icon><span>{{ 'Device simulators' | t }}</span></button>
+                <button mat-button class="menu-button" routerLink="/device-tools/discovery" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page"><mat-icon>radar</mat-icon><span>{{ 'Discovery candidates' | t }}</span></button>
+                <button mat-button class="menu-button" routerLink="/alerts" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>notifications_active</mat-icon>
-                    <span>Alerts</span>
+                    <span>{{ 'Alerts' | t }}</span>
                 </button>
-                <button mat-button class="menu-button" routerLink="/datamodel" routerLinkActive="menu-button--active">
+                <button mat-button class="menu-button" routerLink="/rules" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
+                    <mat-icon>rule</mat-icon>
+                    <span>{{ 'Rules' | t }}</span>
+                </button>
+                <button mat-button class="menu-button" routerLink="/integrations" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
+                    <mat-icon>hub</mat-icon>
+                    <span>{{ 'Integrations' | t }}</span>
+                </button>
+                <button mat-button class="menu-button" routerLink="/datamodel" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>analytics</mat-icon>
-                    <span>Data model</span>
+                    <span>{{ 'Data model' | t }}</span>
                 </button>
+                @if (isAdmin) {
+                <button mat-button class="menu-button" routerLink="/admin" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
+                    <mat-icon>admin_panel_settings</mat-icon>
+                    <span>{{ 'Admin' | t }}</span>
+                </button>
+                }
             </nav>
         }
     </aside>
 
-    <main class="app__right-panel">
+    <main class="app__right-panel" id="main-content" tabindex="-1" [attr.aria-label]="'Main content' | t">
         <router-outlet></router-outlet>
     </main>
 </div>

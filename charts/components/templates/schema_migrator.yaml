@@ -1,62 +1,77 @@
+{{- if .Values.global.schemaMigrator.enabled }}
+{{- if .Values.global.registry.create }}
+{{- fail "migration pre-hooks require a pre-provisioned registry secret; disable registry.create or schemaMigrator.enabled" }}
+{{- end }}
 apiVersion: batch/v1
 kind: Job
 metadata:
   name: schema-migration-job
   namespace: {{ .Release.Namespace }}
   annotations:
-    helm.sh/hook: post-install,post-upgrade
-    helm.sh/hook-delete-policy: hook-succeeded
+    helm.sh/hook: pre-install,pre-upgrade
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
     sidecar.istio.io/inject: "false"
 spec:
+  activeDeadlineSeconds: {{ .Values.global.schemaMigrator.activeDeadlineSeconds }}
+  backoffLimit: {{ .Values.global.schemaMigrator.backoffLimit }}
   template:
     metadata:
       annotations:
         sidecar.istio.io/inject: "false"
     spec:
+      automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: {{ required "migration pre-hooks require global.registry.existingSecret" .Values.global.registry.existingSecret }}
+      securityContext:
+        {{- toYaml .Values.global.schemaMigrator.job.podSecurityContext | nindent 8 }}
       containers:
         - name: migrate-db
-          image: {{ .Values.global.schemaMigrator.job.image.name }}:{{ .Values.global.schemaMigrator.job.image.version }}
+          image: {{ include "iot.image" .Values.global.schemaMigrator.job.image | quote }}
+          imagePullPolicy: {{ .Values.global.schemaMigrator.job.image.pullPolicy }}
           resources:
-            requests:
-              memory: "256Mi"
-              cpu: "250m"
-            limits:
-              memory: "512Mi"
-              cpu: "500m"
+            {{- toYaml .Values.global.schemaMigrator.job.resources | nindent 12 }}
+          securityContext:
+            {{- toYaml .Values.global.schemaMigrator.job.securityContext | nindent 12 }}
           env:
-            - name: DB_USER
+            {{- $root := . }}
+            {{- range $env, $key := dict "DB_USER" "username" "DB_PASSWORD" "password" "DB_HOST" "host" "DB_PORT" "port" "DB_NAME" "database" "DB_SSL" "sslMode" }}
+            - name: {{ $env }}
               valueFrom:
                 secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-orchestrator-username
-            - name: DB_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-orchestrator-password
-            - name: DB_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-serviceName
-            - name: DB_PORT
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-servicePort
-            - name: DB_NAME
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-orchestrator-db-name
-            - name: DB_SSL
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-sslMode
+                  name: {{ required "migration pre-hooks require pre-provisioned global.database.existingSecret" $root.Values.global.database.existingSecret }}
+                  key: {{ required (printf "global.database.secretKeys.%s is required" $key) (index $root.Values.global.database.secretKeys $key) }}
+            {{- end }}
+            {{- if .Values.global.database.tls.existingSecret }}
+            - name: DB_SSL_ROOT_CERT
+              value: /var/run/database-ca/ca.crt
+            {{- end }}
+            - name: APP_PRODUCTION
+              value: {{ .Values.global.production.enabled | quote }}
+            - name: RUN_SEEDS
+              value: {{ .Values.global.schemaMigrator.seed | quote }}
             - name: MIGRATIONS_DIR
-              value: "/migrations"
+              value: /migrations
             - name: SEED_FILE
-              value: "/seeds/seed.sql"
+              value: /seeds/seed.sql
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.global.database.tls.existingSecret }}
+            - name: database-ca
+              mountPath: /var/run/database-ca
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        {{- if .Values.global.database.tls.existingSecret }}
+        - name: database-ca
+          secret:
+            secretName: {{ .Values.global.database.tls.existingSecret }}
+            defaultMode: 0444
+            items:
+              - key: {{ required "global.database.tls.caKey is required" .Values.global.database.tls.caKey }}
+                path: ca.crt
+        {{- end }}
       restartPolicy: Never
-  backoffLimit: 4
+{{- end }}

@@ -1,5 +1,5 @@
 <h2 mat-dialog-title>
-    {{ data.mode === 'create' ? 'Add Widget' : 'Edit Widget' }}
+    {{ (data.mode === 'create' ? 'Add Widget' : 'Edit Widget') | t }}
 </h2>
 
 <mat-dialog-content>
@@ -7,12 +7,21 @@
         <div class="loading">
             <mat-spinner diameter="40"></mat-spinner>
         </div>
+    } @else if (devicesError) {
+        <div class="dialog-error">
+            <mat-icon color="warn">error_outline</mat-icon>
+            <p>{{ 'Couldn\'t load devices. Please try again.' | t }}</p>
+            <button mat-stroked-button (click)="retryLoadDevices()">
+                <mat-icon>refresh</mat-icon>
+                {{ 'Retry' | t }}
+            </button>
+        </div>
     } @else {
         <form [formGroup]="form" class="widget-form">
             <!-- Widget Type Selection (only for create mode) -->
             @if (data.mode === 'create') {
                 <div class="widget-type-section">
-                    <label class="section-label">Widget Type</label>
+                    <label class="section-label">{{ 'Widget Type' | t }}</label>
                     <div class="widget-type-grid">
                         @for (type of widgetTypes; track type.value) {
                             <button
@@ -22,7 +31,7 @@
                                 (click)="form.get('widgetType')?.setValue(type.value)"
                             >
                                 <mat-icon>{{ type.icon }}</mat-icon>
-                                <span>{{ type.label }}</span>
+                                <span>{{ type.label | t }}</span>
                             </button>
                         }
                     </div>
@@ -31,104 +40,162 @@
 
             <!-- Common Fields -->
             <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Title</mat-label>
-                <input matInput formControlName="title" placeholder="Widget title">
+                <mat-label>{{ 'Title' | t }}</mat-label>
+                <input matInput formControlName="title" [placeholder]="'Widget title' | t">
+                @if (form.get('title')?.hasError('required')) {
+                    <mat-error>{{ 'Title is required' | t }}</mat-error>
+                }
             </mat-form-field>
 
             <mat-form-field appearance="outline" class="full-width">
-                <mat-label>Device</mat-label>
+                <mat-label>{{ 'Device' | t }}</mat-label>
                 <mat-select formControlName="deviceId">
                     @for (device of devices; track device.id) {
                         <mat-option [value]="device.id">{{ device.name }}</mat-option>
                     }
                 </mat-select>
+                @if (form.get('deviceId')?.hasError('required')) {
+                    <mat-error>{{ 'Select a device' | t }}</mat-error>
+                }
             </mat-form-field>
 
             <!-- Gauge Config -->
             @if (isGauge) {
                 <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Metric Name</mat-label>
-                    <input matInput formControlName="metricName" placeholder="e.g., temperature">
+                    <mat-label>{{ 'Metric Name' | t }}</mat-label>
+                    <input matInput formControlName="metricName" [placeholder]="'e.g., temperature' | t" [matAutocomplete]="gaugeMetricAuto">
+                    <mat-autocomplete #gaugeMetricAuto="matAutocomplete">
+                        @for (m of metricNames; track m) {
+                            <mat-option [value]="m">{{ m }}</mat-option>
+                        }
+                    </mat-autocomplete>
+                    <mat-hint>{{ 'Suggestions come from the device\'s recorded metrics' | t }}</mat-hint>
                 </mat-form-field>
 
                 <div class="row">
                     <mat-form-field appearance="outline">
-                        <mat-label>Min Value</mat-label>
+                        <mat-label>{{ 'Min Value' | t }}</mat-label>
                         <input matInput type="number" formControlName="minValue">
                     </mat-form-field>
 
                     <mat-form-field appearance="outline">
-                        <mat-label>Max Value</mat-label>
+                        <mat-label>{{ 'Max Value' | t }}</mat-label>
                         <input matInput type="number" formControlName="maxValue">
                     </mat-form-field>
                 </div>
+                @if (hasMinMaxError) {
+                    <p class="field-error">{{ 'Max Value must be greater than Min Value.' | t }}</p>
+                }
 
                 <div class="row">
                     <mat-form-field appearance="outline">
-                        <mat-label>Unit</mat-label>
-                        <input matInput formControlName="unit" placeholder="e.g., °C">
+                        <mat-label>{{ 'Unit' | t }}</mat-label>
+                        <input matInput formControlName="unit" [placeholder]="'e.g., °C' | t">
                     </mat-form-field>
 
                     <mat-form-field appearance="outline">
-                        <mat-label>Decimals</mat-label>
-                        <input matInput type="number" formControlName="decimals" min="0" max="5">
+                        <mat-label>{{ 'Decimals' | t }}</mat-label>
+                        <input matInput type="number" formControlName="decimals" min="0" max="6">
+                        @if (form.get('decimals')?.hasError('min') || form.get('decimals')?.hasError('max')) {
+                            <mat-error>{{ 'Enter 0–6' | t }}</mat-error>
+                        }
                     </mat-form-field>
+                </div>
+
+                <!-- Gauge Thresholds -->
+                <div class="thresholds" formArrayName="thresholds">
+                    <div class="thresholds__header">
+                        <label class="section-label">{{ 'Color Thresholds' | t }}</label>
+                        <button type="button" mat-stroked-button (click)="addThreshold()">
+                            <mat-icon>add</mat-icon>
+                            {{ 'Add threshold' | t }}
+                        </button>
+                    </div>
+                    <p class="thresholds__hint">
+                        {{ 'Gauge turns the color of the highest threshold the value reaches. No thresholds = green.' | t }}
+                    </p>
+                    @for (row of thresholds.controls; track $index) {
+                        <div class="thresholds__row" [formGroupName]="$index">
+                            <mat-form-field appearance="outline" class="thresholds__value">
+                                <mat-label>{{ 'At value ≥' | t }}</mat-label>
+                                <input matInput type="number" formControlName="value">
+                            </mat-form-field>
+                            <input type="color" formControlName="color" class="thresholds__color" [attr.aria-label]="'Threshold color' | t">
+                            <button type="button" mat-icon-button (click)="removeThreshold($index)" [matTooltip]="'Remove threshold' | t" [attr.aria-label]="'Remove threshold' | t">
+                                <mat-icon>delete</mat-icon>
+                            </button>
+                        </div>
+                    }
                 </div>
             }
 
             <!-- Line Chart Config -->
             @if (isLineChart) {
                 <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Metric Name (optional)</mat-label>
-                    <input matInput formControlName="metricName" placeholder="Leave empty for all metrics">
+                    <mat-label>{{ 'Metric Name (optional)' | t }}</mat-label>
+                    <input matInput formControlName="metricName" [placeholder]="'Leave empty for all metrics' | t" [matAutocomplete]="lineMetricAuto">
+                    <mat-autocomplete #lineMetricAuto="matAutocomplete">
+                        @for (m of metricNames; track m) {
+                            <mat-option [value]="m">{{ m }}</mat-option>
+                        }
+                    </mat-autocomplete>
+                    <mat-hint>{{ 'Suggestions come from the device\'s recorded metrics' | t }}</mat-hint>
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Time Range</mat-label>
+                    <mat-label>{{ 'Time Range' | t }}</mat-label>
                     <mat-select formControlName="timeRange">
                         @for (range of timeRanges; track range.value) {
-                            <mat-option [value]="range.value">{{ range.label }}</mat-option>
+                            <mat-option [value]="range.value">{{ range.label | t }}</mat-option>
                         }
                     </mat-select>
                 </mat-form-field>
+
+                <mat-checkbox formControlName="showLegend">{{ 'Show legend' | t }}</mat-checkbox>
             }
 
             <!-- Status Indicator Config -->
             @if (isStatusIndicator) {
                 <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Size</mat-label>
+                    <mat-label>{{ 'Size' | t }}</mat-label>
                     <mat-select formControlName="size">
                         @for (size of sizes; track size.value) {
-                            <mat-option [value]="size.value">{{ size.label }}</mat-option>
+                            <mat-option [value]="size.value">{{ size.label | t }}</mat-option>
                         }
                     </mat-select>
                 </mat-form-field>
 
-                <mat-checkbox formControlName="showLabel">Show status label</mat-checkbox>
+                <mat-checkbox formControlName="showLabel">{{ 'Show status label' | t }}</mat-checkbox>
             }
 
             <!-- Stat Card Config -->
             @if (isStatCard) {
                 <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Metric Name</mat-label>
-                    <input matInput formControlName="metricName" placeholder="e.g., power">
+                    <mat-label>{{ 'Metric Name' | t }}</mat-label>
+                    <input matInput formControlName="metricName" [placeholder]="'e.g., power' | t" [matAutocomplete]="statMetricAuto">
+                    <mat-autocomplete #statMetricAuto="matAutocomplete">
+                        @for (m of metricNames; track m) {
+                            <mat-option [value]="m">{{ m }}</mat-option>
+                        }
+                    </mat-autocomplete>
+                    <mat-hint>{{ 'Suggestions come from the device\'s recorded metrics' | t }}</mat-hint>
                 </mat-form-field>
 
                 <div class="row">
                     <mat-form-field appearance="outline">
-                        <mat-label>Aggregation</mat-label>
+                        <mat-label>{{ 'Aggregation' | t }}</mat-label>
                         <mat-select formControlName="aggregation">
                             @for (agg of aggregations; track agg.value) {
-                                <mat-option [value]="agg.value">{{ agg.label }}</mat-option>
+                                <mat-option [value]="agg.value">{{ agg.label | t }}</mat-option>
                             }
                         </mat-select>
                     </mat-form-field>
 
                     <mat-form-field appearance="outline">
-                        <mat-label>Time Range</mat-label>
+                        <mat-label>{{ 'Time Range' | t }}</mat-label>
                         <mat-select formControlName="timeRange">
                             @for (range of timeRanges; track range.value) {
-                                <mat-option [value]="range.value">{{ range.label }}</mat-option>
+                                <mat-option [value]="range.value">{{ range.label | t }}</mat-option>
                             }
                         </mat-select>
                     </mat-form-field>
@@ -136,13 +203,16 @@
 
                 <div class="row">
                     <mat-form-field appearance="outline">
-                        <mat-label>Unit</mat-label>
-                        <input matInput formControlName="unit" placeholder="e.g., W">
+                        <mat-label>{{ 'Unit' | t }}</mat-label>
+                        <input matInput formControlName="unit" [placeholder]="'e.g., W' | t">
                     </mat-form-field>
 
                     <mat-form-field appearance="outline">
-                        <mat-label>Decimals</mat-label>
-                        <input matInput type="number" formControlName="decimals" min="0" max="5">
+                        <mat-label>{{ 'Decimals' | t }}</mat-label>
+                        <input matInput type="number" formControlName="decimals" min="0" max="6">
+                        @if (form.get('decimals')?.hasError('min') || form.get('decimals')?.hasError('max')) {
+                            <mat-error>{{ 'Enter 0–6' | t }}</mat-error>
+                        }
                     </mat-form-field>
                 </div>
             }
@@ -150,33 +220,107 @@
             <!-- Table Config -->
             @if (isTable) {
                 <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Metric Name (optional)</mat-label>
-                    <input matInput formControlName="metricName" placeholder="Leave empty for all metrics">
+                    <mat-label>{{ 'Metric Name (optional)' | t }}</mat-label>
+                    <input matInput formControlName="metricName" [placeholder]="'Leave empty for all metrics' | t" [matAutocomplete]="tableMetricAuto">
+                    <mat-autocomplete #tableMetricAuto="matAutocomplete">
+                        @for (m of metricNames; track m) {
+                            <mat-option [value]="m">{{ m }}</mat-option>
+                        }
+                    </mat-autocomplete>
+                    <mat-hint>{{ 'Suggestions come from the device\'s recorded metrics' | t }}</mat-hint>
                 </mat-form-field>
 
                 <div class="row">
                     <mat-form-field appearance="outline">
-                        <mat-label>Time Range</mat-label>
+                        <mat-label>{{ 'Time Range' | t }}</mat-label>
                         <mat-select formControlName="timeRange">
                             @for (range of timeRanges; track range.value) {
-                                <mat-option [value]="range.value">{{ range.label }}</mat-option>
+                                <mat-option [value]="range.value">{{ range.label | t }}</mat-option>
                             }
                         </mat-select>
                     </mat-form-field>
 
                     <mat-form-field appearance="outline">
-                        <mat-label>Max Rows</mat-label>
+                        <mat-label>{{ 'Max Rows' | t }}</mat-label>
                         <input matInput type="number" formControlName="limit" min="1" max="100">
+                        @if (form.get('limit')?.hasError('min') || form.get('limit')?.hasError('max')) {
+                            <mat-error>{{ 'Enter 1–100' | t }}</mat-error>
+                        }
                     </mat-form-field>
                 </div>
             }
         </form>
+
+        <!-- Live Preview -->
+        <div class="widget-preview">
+            <label class="section-label">{{ 'Preview' | t }}</label>
+            @if (canPreview) {
+                <div class="widget-preview__pane">
+                    @switch (selectedWidgetType) {
+                        @case (DashboardWidgetType.Gauge) {
+                            <app-gauge-widget
+                                [deviceId]="previewConfig.deviceId"
+                                [metricName]="previewConfig.metricName"
+                                [minValue]="previewConfig.minValue ?? 0"
+                                [maxValue]="previewConfig.maxValue ?? 100"
+                                [unit]="previewConfig.unit"
+                                [decimals]="previewConfig.decimals ?? 1"
+                                [thresholds]="previewConfig.thresholds"
+                                [refreshInterval]="60000">
+                            </app-gauge-widget>
+                        }
+                        @case (DashboardWidgetType.LineChart) {
+                            <app-line-chart-widget
+                                [deviceId]="previewConfig.deviceId"
+                                [metricNames]="previewConfig.metricNames"
+                                [timeRange]="previewConfig.timeRange || 'hour'"
+                                [showLegend]="previewConfig.showLegend"
+                                [refreshInterval]="60000">
+                            </app-line-chart-widget>
+                        }
+                        @case (DashboardWidgetType.StatusIndicator) {
+                            <app-status-indicator-widget
+                                [deviceId]="previewConfig.deviceId"
+                                [size]="previewConfig.size || 'medium'"
+                                [showLabel]="previewConfig.showLabel !== false"
+                                [refreshInterval]="60000">
+                            </app-status-indicator-widget>
+                        }
+                        @case (DashboardWidgetType.StatCard) {
+                            <app-stat-card-widget
+                                [deviceId]="previewConfig.deviceId"
+                                [metricName]="previewConfig.metricName"
+                                [aggregation]="previewConfig.aggregation || 'average'"
+                                [timeRange]="previewConfig.timeRange || 'hour'"
+                                [unit]="previewConfig.unit"
+                                [decimals]="previewConfig.decimals ?? 1"
+                                [refreshInterval]="60000">
+                            </app-stat-card-widget>
+                        }
+                        @case (DashboardWidgetType.Table) {
+                            <app-table-widget
+                                [deviceId]="previewConfig.deviceId"
+                                [metricName]="previewConfig.metricName"
+                                [timeRange]="previewConfig.timeRange || 'hour'"
+                                [limit]="previewConfig.limit ?? 10"
+                                [refreshInterval]="60000">
+                            </app-table-widget>
+                        }
+                    }
+                </div>
+            } @else {
+                <div class="widget-preview__placeholder">
+                    <mat-icon>visibility_off</mat-icon>
+                    <span>{{ 'Select a device to preview this widget' | t }}</span>
+                </div>
+            }
+        </div>
     }
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-    <button mat-button (click)="onCancel()">Cancel</button>
+    <button mat-button (click)="onCancel()">{{ 'Cancel' | t }}</button>
     <button mat-flat-button color="primary" (click)="onSave()" [disabled]="form.invalid">
-        {{ data.mode === 'create' ? 'Add Widget' : 'Save' }}
+        {{ (data.mode === 'create' ? 'Add Widget' : 'Save') | t }}
     </button>
 </mat-dialog-actions>

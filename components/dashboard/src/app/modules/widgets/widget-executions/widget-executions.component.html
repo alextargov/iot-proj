@@ -1,0 +1,35 @@
+<section class="operations-panel" [attr.aria-label]="'Execution history' | t">
+    <div class="operations-toolbar">
+        <h2>{{ 'Execution history' | t }} ({{ total }})</h2>
+        <button mat-stroked-button (click)="refresh()" [disabled]="loading">{{ 'Refresh' | t }}</button>
+    </div>
+    <p>{{ 'Deployment readiness is not JavaScript completion.' | t }}</p>
+    @if (error) { <p role="alert">{{ 'Failed to load data. Please try again.' | t }}</p> }
+    @if (loading) { <p role="status">{{ 'Loading…' | t }}</p> }
+    @if (!loading && !error && !executions.length) { <p>{{ 'No executions yet' | t }}</p> }
+    @if (executions.length) {
+        <div class="operations-table-scroll">
+            <table class="operations-table">
+                <thead><tr><th scope="col">{{ 'Created' | t }}</th><th scope="col">{{ 'Status' | t }}</th><th scope="col">{{ 'Trigger' | t }}</th><th scope="col">{{ 'Message' | t }}</th><th scope="col">{{ 'Actions' | t }}</th></tr></thead>
+                <tbody>
+                    @for (execution of executions; track execution.id) {
+                        <tr><td>{{ execution.createdAt | date: 'medium': undefined: i18n.locale }}</td><td>{{ execution.status | t }}</td><td>{{ execution.trigger | t }}</td><td>{{ execution.message }}</td><td>@if (canReadLogs) { <button mat-button (click)="select(execution)" [attr.aria-pressed]="selected?.id === execution.id" [attr.aria-label]="('View logs' | t) + ' ' + execution.id">{{ 'View logs' | t }}</button> } @else { — }</td></tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (hasNext) { <button mat-stroked-button (click)="load()" [disabled]="loading">{{ 'Load more' | t }}</button> }
+    <h3>{{ 'Execution logs' | t }}</h3>
+    @if (!canReadLogs) { <p>{{ 'Execution logs require the workspace OPERATOR role.' | t }}</p> }
+    @else if (selected) {
+        <p><code>{{ selected.id }}</code> · {{ selected.status | t }}</p>
+        <div class="operations-toolbar">
+            <mat-form-field><mat-label>{{ 'Log tail lines' | t }}</mat-label><mat-select [(ngModel)]="tailLines" (selectionChange)="loadLogs()"><mat-option [value]="50">50</mat-option><mat-option [value]="200">200</mat-option><mat-option [value]="1000">1000</mat-option></mat-select></mat-form-field>
+            <button mat-stroked-button (click)="loadLogs()" [disabled]="logsLoading">{{ 'Refresh' | t }}</button>
+        </div>
+        @if (logsLoading) { <p role="status">{{ 'Loading…' | t }}</p> }
+        @if (logsError) { <p role="alert">{{ 'Logs could not be loaded.' | t }}</p> }
+        @if (!logsLoading && !logsError) { <pre class="operations-logs" tabindex="0" [attr.aria-label]="'Execution logs' | t">{{ logs || ('No log output available' | t) }}</pre> }
+    } @else { <p>{{ 'Select an execution to view its logs.' | t }}</p> }
+</section>

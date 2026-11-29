@@ -33,6 +33,9 @@ fragment DeviceInfo on Device {
         turnOffEndpoint
     }
     tags
+    hasCertificate
+    certificateSerial
+    certificateExpiresAt
     createdAt
     updatedAt
 }
@@ -41,6 +44,16 @@ query GetAllDevices {
     devices {
         ...DeviceInfo
     }
+}
+
+query GetDevicesByTags($tags: [String!]!) {
+    devicesByTags(tags: $tags) {
+        ...DeviceInfo
+    }
+}
+
+query GetDeviceTags {
+    deviceTags
 }
 
 query GetDevice($id: ID!) {
@@ -69,8 +82,20 @@ mutation CreateDevice($input: DeviceInput!) {
     }
 }
 
+mutation CloneDevice($id: ID!) {
+    cloneDevice(id: $id) {
+        ...DeviceInfo
+    }
+}
+
 mutation UpdateDevice($id: ID!, $input: UpdateDeviceInput!) {
     updateDevice(id: $id, input: $input) {
+        ...DeviceInfo
+    }
+}
+
+mutation SetDeviceOperation($id: ID!, $op: OperationType!) {
+    setDeviceOperation(id: $id, op: $op) {
         ...DeviceInfo
     }
 }
@@ -83,6 +108,27 @@ mutation GenerateDeviceToken($deviceId: ID!) {
     generateDeviceToken(deviceId: $deviceId)
 }
 
+mutation GenerateDeviceCertificate($deviceId: ID!) {
+    generateDeviceCertificate(deviceId: $deviceId) {
+        certificate
+        privateKey
+        caCertificate
+        serial
+        expiresAt
+    }
+}
+
+mutation RevokeDeviceCertificate($deviceId: ID!) {
+    revokeDeviceCertificate(deviceId: $deviceId)
+}
+
 query TestDeviceConnection($url: String!) {
     testDeviceConnection(url: $url)
+}
+
+subscription OnDeviceStatusChanged($deviceId: ID) {
+    deviceStatusChanged(deviceId: $deviceId) {
+        deviceId
+        status
+    }
 }

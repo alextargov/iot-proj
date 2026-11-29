@@ -12,3 +12,11 @@ experimental
 .vscode
 /docs
 main
+CLAUDE.md
+DEEP_ENHANCEMENT_PLAN.md
+ENHANCEMENT_PLAN.md
+FEATURE_PROGRESS.md
+TECH_DEBT_PROGRESS.md
+UI_ENHANCEMENT_PLAN.md
+UI*.md
+.claude

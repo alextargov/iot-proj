@@ -1,4 +1,23 @@
 global:
+  production:
+    enabled: false
+    requirePersistentCA: true
+  registry:
+    existingSecret: docker-secret
+    secretKey: .dockerconfigjson
+    create: false
+    # Explicit opt-in only; never commit credentials here. Prefer existingSecret.
+    dockerconfigjson: ""
+  auth:
+    existingSecret: iot-auth
+    secretKey: jwt-secret
+    issuer: orchestrator
+    expirationHours: 4
+  deviceCA:
+    existingSecret: ""
+    certificateKey: tls.crt
+    privateKeyKey: tls.key
+    validityDays: 365
   namespace: iot-system
   orchestrator:
     name: "orchestrator"
@@ -10,6 +29,7 @@ global:
     authentication:
       jwksEndpoint: http://ory-stack-oathkeeper-api.ory.svc.cluster.local:4456/.well-known/jwks.json
       allowJWTSigningNone: false
+      allowedOrigins: []
   readinessProbe:
     initialDelaySeconds: 5
     timeoutSeconds: 1
@@ -19,8 +39,20 @@ global:
     timeoutSeconds: 2
     periodSeconds: 10
   database:
+    # Must exist before the migration pre-install/pre-upgrade hook runs.
+    existingSecret: iot-postgresql
+    tls:
+      existingSecret: ""
+      caKey: ca.crt
+    secretKeys:
+      username: postgresql-orchestrator-username
+      password: postgresql-orchestrator-password
+      host: postgresql-serviceName
+      port: postgresql-servicePort
+      database: postgresql-orchestrator-db-name
+      sslMode: postgresql-sslMode
     sqlProxyServiceAccount: "proxy-user@gcp-cmp.iam.gserviceaccount.com"
-    manageSecrets: true
+    manageSecrets: false
     embedded:
       enabled: true
       orchestrator:
@@ -40,6 +72,10 @@ global:
       dbPassword: ""
       orchestratorDBName: ""
   schemaMigrator:
+    enabled: true
+    seed: true
+    activeDeadlineSeconds: 600
+    backoffLimit: 2
     job:
       resources:
         limits:
@@ -51,11 +87,30 @@ global:
       image:
         name: alextargov/iot-schema-migrator
         version: latest
+        pullPolicy: IfNotPresent
+      podSecurityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
   ingress:
     domainName: "dev"
   istio:
     gateway:
       name: "iot-gateway"
+      hosts: ["*"]
+      # Production must terminate HTTPS here or explicitly at a trusted edge.
+      tls:
+        enabled: false
+        credentialName: ""
+      externalTLS: false
   dashboard:
     name: "dashboard"
     external:

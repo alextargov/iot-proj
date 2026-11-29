@@ -3,6 +3,7 @@ package dashboard_widget
 import (
 	"context"
 
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/access"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
@@ -41,6 +42,11 @@ func NewService(repo WidgetRepository, layoutGetter LayoutGetter, uuidService UU
 }
 
 func (s *Service) Add(ctx context.Context, layoutID string, input model.DashboardWidgetInput) (*model.DashboardWidget, error) {
+	if input.DeviceID != nil {
+		if err := access.Require(ctx, "Device", *input.DeviceID); err != nil {
+			return nil, err
+		}
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "while loading tenant from context")
@@ -111,6 +117,9 @@ func (s *Service) Update(ctx context.Context, id string, input model.UpdateDashb
 		widget.GridRows = *input.GridRows
 	}
 	if input.DeviceID != nil {
+		if err := access.Require(ctx, "Device", *input.DeviceID); err != nil {
+			return nil, err
+		}
 		widget.DeviceID = input.DeviceID
 	}
 	if input.MetricName != nil {
@@ -151,6 +160,18 @@ func (s *Service) UpdatePositions(ctx context.Context, layoutID string, position
 	}
 
 	logger.C(ctx).Debugf("Updating widget positions for layout %s, tenant %s", layoutID, tnt)
+	if len(positions) > 1000 {
+		return errors.New("too many widget positions")
+	}
+	for _, position := range positions {
+		widget, err := s.repo.Get(ctx, position.WidgetID, tnt)
+		if err != nil {
+			return err
+		}
+		if widget.DashboardLayoutID != layoutID {
+			return errors.New("widget does not belong to selected layout")
+		}
+	}
 
 	return s.repo.UpdatePositions(ctx, positions)
 }

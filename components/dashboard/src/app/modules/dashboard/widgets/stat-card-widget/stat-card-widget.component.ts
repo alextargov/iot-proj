@@ -24,6 +24,7 @@ export class StatCardWidgetComponent implements OnInit, OnDestroy, OnChanges {
     metricLabel: string = '';
     loading: boolean = true;
     error: string | null = null;
+    hasData: boolean = false;
 
     private destroy$ = new Subject<void>();
 
@@ -39,6 +40,24 @@ export class StatCardWidgetComponent implements OnInit, OnDestroy, OnChanges {
             interval(this.refreshInterval)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe(() => this.loadData());
+        }
+
+        // Live updates: when a matching metric is recorded, re-fetch so the
+        // aggregate (avg/min/max/count) stays accurate rather than approximated.
+        if (this.deviceId) {
+            this.metricsService
+                .subscribeToMetrics(this.deviceId)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (metric) => {
+                        if (!this.metricName || metric.metricName === this.metricName) {
+                            this.loadData();
+                        }
+                    },
+                    error: () => {
+                        /* non-fatal; polling still runs */
+                    },
+                });
         }
     }
 
@@ -74,6 +93,9 @@ export class StatCardWidgetComponent implements OnInit, OnDestroy, OnChanges {
                         this.currentValue = this.getValueByAggregation(result);
                         this.displayValue = this.formatValue(this.currentValue, this.decimals);
                         this.metricLabel = this.metricName;
+                        this.hasData = true;
+                    } else {
+                        this.hasData = false;
                     }
                     this.loading = false;
                     this.error = null;

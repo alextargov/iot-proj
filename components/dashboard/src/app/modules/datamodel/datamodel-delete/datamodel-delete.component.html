@@ -1,17 +1,17 @@
 <div class="datamodel-delete__content">
-    <h1 mat-dialog-title>Delete data model "{{ dataModel.name }}"</h1>
+    <h1 mat-dialog-title>{{ 'Delete data model?' | t }} — {{ dataModel.name }}</h1>
     <div mat-dialog-content>
-        Are you sure you want to delete the data model?"
+        {{ 'Are you sure you want to delete the data model?' | t }}
     </div>
     <div mat-dialog-actions>
-        <button mat-button mat-dialog-close (click)="close()">Close</button>
+        <button mat-button mat-dialog-close (click)="close()">{{ 'Close' | t }}</button>
         <button
             mat-dialog-close
             mat-raised-button
             color="warn"
             (click)="delete()"
         >
-            Delete
+            {{ 'Delete' | t }}
         </button>
     </div>
 </div>

@@ -8,6 +8,7 @@ import (
 
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/repo"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/resource"
@@ -106,14 +107,18 @@ func (r *repository) CreateBatch(ctx context.Context, items []model.DeviceMetric
 
 // GetByDeviceID retrieves metrics for a device with optional filtering
 func (r *repository) GetByDeviceID(ctx context.Context, deviceID string, filter model.MetricFilter) ([]*model.DeviceMetric, error) {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var conditions []string
-	var args []interface{}
-	argIdx := 1
+	conditions := []string{"tenant_id = $1"}
+	args := []interface{}{tnt}
+	argIdx := 2
 
 	conditions = append(conditions, fmt.Sprintf("device_id = $%d", argIdx))
 	args = append(args, deviceID)
@@ -160,14 +165,18 @@ func (r *repository) GetByDeviceID(ctx context.Context, deviceID string, filter 
 
 // GetAggregated retrieves aggregated metrics for a device
 func (r *repository) GetAggregated(ctx context.Context, deviceID string, aggregationType string, filter model.MetricFilter) (*model.AggregatedMetric, error) {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var conditions []string
-	var args []interface{}
-	argIdx := 1
+	conditions := []string{"tenant_id = $1"}
+	args := []interface{}{tnt}
+	argIdx := 2
 
 	conditions = append(conditions, fmt.Sprintf("device_id = $%d", argIdx))
 	args = append(args, deviceID)
@@ -259,29 +268,99 @@ func (r *repository) GetAggregated(ctx context.Context, deviceID string, aggrega
 
 // DeleteByDeviceID deletes all metrics for a device
 func (r *repository) DeleteByDeviceID(ctx context.Context, deviceID string) error {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return err
 	}
 
-	stmt := fmt.Sprintf("DELETE FROM %s WHERE device_id = $1", tableName)
+	stmt := fmt.Sprintf("DELETE FROM %s WHERE device_id = $1 AND tenant_id = $2", tableName)
 	logger.C(ctx).Debugf("Executing delete: %s", stmt)
 
-	_, err = persist.ExecContext(ctx, stmt, deviceID)
+	_, err = persist.ExecContext(ctx, stmt, deviceID, tnt)
 	return err
+}
+
+// DeleteOlderThan deletes metrics recorded before the given cutoff time across
+// all tenants. Used by the retention cleanup job. Returns the number of rows
+// deleted.
+func (r *repository) DeleteOlderThan(ctx context.Context, cutoff time.Time) (int64, error) {
+	persist, err := persistence.FromCtx(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	stmt := fmt.Sprintf("DELETE FROM %s WHERE recorded_at < $1", tableName)
+	res, err := persist.ExecContext(ctx, stmt, cutoff)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
+}
+
+// RollupHourly computes hourly aggregates from raw device_metrics recorded at or
+// after `since` and upserts them into device_metrics_hourly. It is idempotent:
+// re-running for an overlapping window recomputes and overwrites the affected
+// buckets. Returns the number of rollup rows written.
+func (r *repository) RollupHourly(ctx context.Context, since time.Time) (int64, error) {
+	persist, err := persistence.FromCtx(ctx)
+	if err != nil {
+		return 0, err
+	}
+
+	stmt := fmt.Sprintf(`
+INSERT INTO device_metrics_hourly
+    (device_id, tenant_id, metric_name, bucket, sum_value, count_value, min_value, max_value, avg_value, unit, updated_at)
+SELECT
+    device_id,
+    tenant_id,
+    metric_name,
+    date_trunc('hour', recorded_at) AS bucket,
+    SUM(metric_value)   AS sum_value,
+    COUNT(*)            AS count_value,
+    MIN(metric_value)   AS min_value,
+    MAX(metric_value)   AS max_value,
+    AVG(metric_value)   AS avg_value,
+    MAX(unit)           AS unit,
+    CURRENT_TIMESTAMP
+FROM %s
+WHERE recorded_at >= $1
+GROUP BY device_id, tenant_id, metric_name, date_trunc('hour', recorded_at)
+ON CONFLICT (device_id, metric_name, bucket) DO UPDATE SET
+    sum_value   = EXCLUDED.sum_value,
+    count_value = EXCLUDED.count_value,
+    min_value   = EXCLUDED.min_value,
+    max_value   = EXCLUDED.max_value,
+    avg_value   = EXCLUDED.avg_value,
+    unit        = EXCLUDED.unit,
+    tenant_id   = EXCLUDED.tenant_id,
+    updated_at  = CURRENT_TIMESTAMP`, tableName)
+
+	res, err := persist.ExecContext(ctx, stmt, since)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }
 
 // GetMetricNames retrieves unique metric names for a device
 func (r *repository) GetMetricNames(ctx context.Context, deviceID string) ([]string, error) {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	stmt := fmt.Sprintf("SELECT DISTINCT metric_name FROM %s WHERE device_id = $1 ORDER BY metric_name", tableName)
+	stmt := fmt.Sprintf("SELECT DISTINCT metric_name FROM %s WHERE device_id = $1 AND tenant_id = $2 ORDER BY metric_name", tableName)
 
 	var names []string
-	if err := persist.SelectContext(ctx, &names, stmt, deviceID); err != nil {
+	if err := persist.SelectContext(ctx, &names, stmt, deviceID, tnt); err != nil {
 		return nil, err
 	}
 

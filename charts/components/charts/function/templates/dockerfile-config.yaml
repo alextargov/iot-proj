@@ -2,12 +2,12 @@ apiVersion: v1
 kind: ConfigMap
 metadata:
   name: dockerfile-config
-  namespace: iot-system
+  namespace: {{ .Release.Namespace }}
   labels:
     app: controller
 data:
   Dockerfile: |-
-    FROM node:16
+    FROM {{ required "function.runtime.baseImage is required" .Values.runtime.baseImage }}
     USER root
     RUN mkdir /workdir
     WORKDIR /workdir
@@ -16,5 +16,4 @@ data:
         npm install
     USER 1000
 
-    EXPOSE 8080
     CMD [ "node", "server.js" ]

@@ -25,6 +25,7 @@ export class GaugeWidgetComponent implements OnInit, OnDestroy, OnChanges {
     gaugeColor: string = '#4caf50';
     loading: boolean = true;
     error: string | null = null;
+    hasData: boolean = false;
 
     private destroy$ = new Subject<void>();
 
@@ -40,6 +41,23 @@ export class GaugeWidgetComponent implements OnInit, OnDestroy, OnChanges {
             interval(this.refreshInterval)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe(() => this.loadData());
+        }
+
+        // Live updates: re-fetch the aggregate when a matching metric arrives.
+        if (this.deviceId) {
+            this.metricsService
+                .subscribeToMetrics(this.deviceId)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (metric) => {
+                        if (!this.metricName || metric.metricName === this.metricName) {
+                            this.loadData();
+                        }
+                    },
+                    error: () => {
+                        /* non-fatal; polling still runs */
+                    },
+                });
         }
     }
 
@@ -72,6 +90,9 @@ export class GaugeWidgetComponent implements OnInit, OnDestroy, OnChanges {
                         this.currentValue = result.value;
                         this.displayValue = this.currentValue.toFixed(this.decimals);
                         this.updateGaugeColor();
+                        this.hasData = true;
+                    } else {
+                        this.hasData = false;
                     }
                     this.loading = false;
                     this.error = null;

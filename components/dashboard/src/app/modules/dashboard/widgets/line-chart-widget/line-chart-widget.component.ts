@@ -1,4 +1,5 @@
-import { Component, Input, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { Subject, interval } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ChartConfiguration, ChartData } from 'chart.js';
@@ -12,6 +13,8 @@ import { MetricsService } from '../../../../shared/services/metrics/metrics.serv
     styleUrls: ['./line-chart-widget.component.scss'],
 })
 export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
+    private readonly i18n = inject(I18nService);
+    private timestamps: (string | Date)[] = [];
     @Input() deviceId: string;
     @Input() metricNames: string[] | null = null;
     @Input() timeRange: 'hour' | 'day' | 'week' = 'hour';
@@ -27,6 +30,13 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
         labels: [],
         datasets: [],
     };
+
+    /** True when at least one dataset has plotted points. */
+    get hasData(): boolean {
+        return this.chartData.datasets.some(
+            (d) => (d.data as unknown[])?.length > 0
+        );
+    }
 
     chartOptions: ChartConfiguration<'line'>['options'] = {
         responsive: true,
@@ -82,6 +92,10 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
     ) {}
 
     ngOnInit(): void {
+        this.i18n.locale$.pipe(takeUntil(this.destroy$)).subscribe(() => {
+            this.chartData.labels = this.timestamps.map(timestamp => new Date(timestamp).toLocaleTimeString(this.i18n.locale));
+            this.chart?.update();
+        });
         if (!this.showLegend && this.chartOptions?.plugins?.legend) {
             this.chartOptions.plugins.legend.display = false;
         }
@@ -93,6 +107,81 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
                 .pipe(takeUntil(this.destroy$))
                 .subscribe(() => this.loadData());
         }
+
+        this.subscribeToLiveMetrics();
+    }
+
+    /**
+     * Append live metric points as they arrive via WebSocket. The subscription
+     * stream carries all metric names for the device, so we only append points
+     * whose name matches one of this widget's configured metrics (or any, when
+     * unconfigured). Polling remains as a fallback / for backfilling gaps.
+     */
+    private subscribeToLiveMetrics(): void {
+        if (!this.deviceId) {
+            return;
+        }
+
+        this.metricsService
+            .subscribeToMetrics(this.deviceId)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (metric) => {
+                    if (
+                        this.metricNames &&
+                        this.metricNames.length > 0 &&
+                        !this.metricNames.includes(metric.metricName)
+                    ) {
+                        return;
+                    }
+                    this.appendLivePoint(metric);
+                },
+                error: () => {
+                    /* subscription errors are non-fatal; polling still runs */
+                },
+            });
+    }
+
+    private appendLivePoint(metric: {
+        metricName: string;
+        metricValue: number;
+        unit?: string | null;
+        recordedAt: string | Date;
+    }): void {
+        this.timestamps.push(metric.recordedAt);
+        const label = new Date(metric.recordedAt).toLocaleTimeString(this.i18n.locale);
+
+        let dataset = this.chartData.datasets.find(
+            (d) => (d.label || '').startsWith(metric.metricName)
+        );
+
+        if (!dataset) {
+            const index = this.chartData.datasets.length;
+            dataset = {
+                label: `${metric.metricName}${metric.unit ? ` (${metric.unit})` : ''}`,
+                data: [],
+                borderColor: this.colors[index % this.colors.length],
+                backgroundColor: this.colors[index % this.colors.length]
+                    .replace('rgb', 'rgba')
+                    .replace(')', ', 0.1)'),
+                fill: true,
+            };
+            this.chartData.datasets.push(dataset);
+        }
+
+        (this.chartData.labels as string[]).push(label);
+        (dataset.data as number[]).push(metric.metricValue);
+
+        // Cap the live buffer so the chart doesn't grow unbounded.
+        const MAX_POINTS = 500;
+        if ((this.chartData.labels as string[]).length > MAX_POINTS) {
+            (this.chartData.labels as string[]).shift();
+            this.timestamps.shift();
+            this.chartData.datasets.forEach((d) => (d.data as number[]).shift());
+        }
+
+        this.chart?.update();
+        this.cdr.detectChanges();
     }
 
     ngOnChanges(changes: SimpleChanges): void {
@@ -156,14 +245,14 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
 
     private updateChart(series: any[]): void {
         if (!series || series.length === 0) {
+            this.timestamps = [];
             this.chartData = { labels: [], datasets: [] };
             return;
         }
 
         // Use first series for labels (timestamps)
-        const labels = series[0]?.dataPoints?.map((dp: any) =>
-            new Date(dp.recordedAt).toLocaleTimeString()
-        ) || [];
+        this.timestamps = series[0]?.dataPoints?.map((dp: { recordedAt: string }) => dp.recordedAt) || [];
+        const labels = this.timestamps.map(timestamp => new Date(timestamp).toLocaleTimeString(this.i18n.locale));
 
         const datasets = series.map((s, index) => ({
             label: `${s.metricName}${s.unit ? ` (${s.unit})` : ''}`,

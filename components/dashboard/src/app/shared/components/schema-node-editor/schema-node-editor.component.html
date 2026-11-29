@@ -3,68 +3,196 @@
         <!-- Key input and Required checkbox (only for object properties, not arrays or root) -->
         @if (depth > 0 && parentType === 'object') {
             <mat-form-field appearance="outline" class="w-32">
-                <mat-label>Key</mat-label>
+                <mat-label>{{ 'Key' | t }}</mat-label>
                 <input
                     matInput
+                    [disabled]="isReadOnly"
                     [(ngModel)]="field.key"
-                    (ngModelChange)="onKeyChange(oldKey, $event)"
+                    (ngModelChange)="emitKeyChange($event)"
                 />
+                @if (field.keyError) {
+                    <mat-error>{{ field.keyError }}</mat-error>
+                }
             </mat-form-field>
         }
 
         <!-- Type selector -->
         <mat-form-field appearance="outline" class="w-32">
-            <mat-label>Type</mat-label>
+            <mat-label>{{ 'Type' | t }}</mat-label>
             <mat-select
                 [disabled]="isReadOnly"
                 [(ngModel)]="field.type"
                 (selectionChange)="onTypeChange()"
             >
-                <mat-option value="object">object</mat-option>
-                <mat-option value="array">array</mat-option>
-                <mat-option value="string">string</mat-option>
-                <mat-option value="number">number</mat-option>
-                <mat-option value="integer">integer</mat-option>
-                <mat-option value="boolean">boolean</mat-option>
+                <mat-option value="object">{{ 'object' | t }}</mat-option>
+                <mat-option value="array">{{ 'array' | t }}</mat-option>
+                <mat-option value="string">{{ 'string' | t }}</mat-option>
+                <mat-option value="number">{{ 'number' | t }}</mat-option>
+                <mat-option value="integer">{{ 'integer' | t }}</mat-option>
+                <mat-option value="boolean">{{ 'boolean' | t }}</mat-option>
             </mat-select>
         </mat-form-field>
 
         @if (depth > 0 && parentType !== 'array') {
-            <mat-checkbox [(ngModel)]="field.required">Required</mat-checkbox>
+            <mat-checkbox [(ngModel)]="field.required">{{ 'Required' | t }}</mat-checkbox>
         }
 
         <!-- Description -->
         @if (isDescriptionFeatureEnabled) {
             <mat-form-field appearance="outline" class="w-64">
-                <mat-label>Description</mat-label>
+                <mat-label>{{ 'Description' | t }}</mat-label>
                 <input matInput [(ngModel)]="field.description" />
             </mat-form-field>
         }
 
+        <!-- Constraints toggle (primitive types only) -->
+        @if (supportsConstraints) {
+            <button
+                mat-button
+                type="button"
+                class="constraints-toggle"
+                (click)="toggleConstraints()"
+                [attr.aria-expanded]="!!field.showConstraints"
+            >
+                <mat-icon>{{ field.showConstraints ? 'expand_less' : 'tune' }}</mat-icon>
+                {{ 'Constraints' | t }}
+            </button>
+        }
+
         <!-- Delete icon (non-root only) -->
         @if (!isReadOnly && depth > 0) {
-            <button mat-icon-button color="warn" (click)="remove.emit()">
+            <button mat-icon-button color="warn" (click)="remove.emit()" [matTooltip]="'Remove field' | t" [attr.aria-label]="'Remove schema field' | t">
                 <mat-icon>delete</mat-icon>
             </button>
         }
     </div>
 
-    <!-- Object: recursively show properties -->
+    <!-- Constraints section (per-type) -->
+    @if (supportsConstraints && field.showConstraints) {
+        <div class="constraints" [style.margin-left.px]="20">
+            <!-- String constraints -->
+            @if (isStringField) {
+                <mat-form-field appearance="outline" class="w-48">
+                    <mat-label>{{ 'Format' | t }}</mat-label>
+                    <mat-select [disabled]="isReadOnly" [(ngModel)]="field.format">
+                        @for (f of stringFormats; track f) {
+                            <mat-option [value]="f">{{ f || ('(none)' | t) }}</mat-option>
+                        }
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="w-32">
+                    <mat-label>{{ 'Min length' | t }}</mat-label>
+                    <input matInput type="number" min="0" [disabled]="isReadOnly" [(ngModel)]="field.minLength" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="w-32">
+                    <mat-label>{{ 'Max length' | t }}</mat-label>
+                    <input matInput type="number" min="0" [disabled]="isReadOnly" [(ngModel)]="field.maxLength" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="w-48">
+                    <mat-label>{{ 'Default' | t }}</mat-label>
+                    <input matInput [disabled]="isReadOnly" [(ngModel)]="field.default" />
+                </mat-form-field>
+            }
+
+            <!-- Numeric constraints -->
+            @if (isNumericField) {
+                <mat-form-field appearance="outline" class="w-32">
+                    <mat-label>{{ 'Minimum' | t }}</mat-label>
+                    <input matInput type="number" [disabled]="isReadOnly" [(ngModel)]="field.minimum" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="w-32">
+                    <mat-label>{{ 'Maximum' | t }}</mat-label>
+                    <input matInput type="number" [disabled]="isReadOnly" [(ngModel)]="field.maximum" />
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="w-32">
+                    <mat-label>{{ 'Default' | t }}</mat-label>
+                    <input matInput type="number" [disabled]="isReadOnly" [(ngModel)]="field.default" />
+                </mat-form-field>
+            }
+
+            <!-- Enum (string & numeric) -->
+            @if (isStringField || isNumericField) {
+                <mat-form-field appearance="outline" class="w-64 enum-field">
+                    <mat-label>{{ 'Allowed values (enum)' | t }}</mat-label>
+                    <mat-chip-grid #enumGrid [attr.aria-label]="'Enum values' | t">
+                        @for (val of field.enum ?? []; track val) {
+                            <mat-chip-row (removed)="removeEnumValue(val)">
+                                {{ val }}
+                                @if (!isReadOnly) {
+                                    <button matChipRemove [attr.aria-label]="('Remove' | t) + ' ' + val">
+                                        <mat-icon>cancel</mat-icon>
+                                    </button>
+                                }
+                            </mat-chip-row>
+                        }
+                        <input
+                            [placeholder]="'Add value…' | t"
+                            [disabled]="isReadOnly"
+                            [matChipInputFor]="enumGrid"
+                            [matChipInputSeparatorKeyCodes]="[13, 188]"
+                            (matChipInputTokenEnd)="addEnumValue($event.value); $event.chipInput!.clear()"
+                        />
+                    </mat-chip-grid>
+                    <mat-hint>{{ 'Press Enter or comma. Leave empty for no restriction.' | t }}</mat-hint>
+                </mat-form-field>
+            }
+
+            <!-- Boolean default -->
+            @if (isBooleanField) {
+                <mat-form-field appearance="outline" class="w-32">
+                    <mat-label>{{ 'Default' | t }}</mat-label>
+                    <mat-select [disabled]="isReadOnly" [(ngModel)]="field.default">
+                        <mat-option [value]="null">{{ '(unset)' | t }}</mat-option>
+                        <mat-option [value]="true">{{ 'true' | t }}</mat-option>
+                        <mat-option [value]="false">{{ 'false' | t }}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+            }
+        </div>
+    }
+
+    <!-- Object: recursively show properties (ordered, drag-reorderable) -->
     @if (field.type === 'object') {
-        <div>
-            @for (item of field.properties | keyvalue; track item.key) {
-                <app-schema-node-editor
-                    [field]="field.properties![item.key]"
-                    [key]="item.key"
-                    [depth]="depth + 1"
-                    [parentType]="'object'"
-                    [isReadOnly]="isReadOnly"
-                    (keyChange)="onKeyChange($event.oldKey, $event.newKey)"
-                    (remove)="removeProperty(item.key)"
-                ></app-schema-node-editor>
+        <div
+            cdkDropList
+            (cdkDropListDropped)="dropProperty($event)"
+            [cdkDropListDisabled]="isReadOnly"
+        >
+            @for (k of orderedKeys; track k) {
+                @if (field.properties![k]) {
+                    <div class="property-row" cdkDrag [cdkDragDisabled]="isReadOnly">
+                        @if (!isReadOnly) {
+                            <button
+                                mat-icon-button
+                                cdkDragHandle
+                                class="drag-handle"
+                                type="button"
+                                [matTooltip]="'Drag to reorder' | t"
+                                [attr.aria-label]="'Drag to reorder field' | t"
+                            >
+                                <mat-icon>drag_indicator</mat-icon>
+                            </button>
+                        }
+                        <app-schema-node-editor
+                            class="property-row__editor"
+                            [field]="field.properties![k]"
+                            [key]="k"
+                            [depth]="depth + 1"
+                            [parentType]="'object'"
+                            [isReadOnly]="isReadOnly"
+                            (keyChange)="onChildKeyChange($event)"
+                            (remove)="removeProperty(k)"
+                        ></app-schema-node-editor>
+                    </div>
+                }
             }
             @if (!isReadOnly) {
-                <button mat-icon-button color="primary" (click)="addProperty()">
+                <button mat-icon-button color="primary" (click)="addProperty()" [matTooltip]="'Add property' | t" [attr.aria-label]="'Add schema property' | t">
                     <mat-icon>add</mat-icon>
                 </button>
             }

@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 import {
     UntypedFormBuilder,
     UntypedFormGroup,
@@ -9,6 +10,8 @@ import { Router } from '@angular/router';
 import { DatamodelService } from '../../../shared/services/datamodel/datamodel.service';
 import { JsonSchemaService } from '../../../shared/services/jsonschema/jsonschema.service';
 import { SchemaTemplate } from '../schema-templates';
+import { ToastrService } from '../../../shared/services/toastr/toastr.service';
+import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
 
 export enum SchemaTypeEnum {
     Object = 'object',
@@ -31,6 +34,15 @@ interface SchemaField {
         [key: string]: SchemaField;
     };
     items?: SchemaField; // for array
+    // Constraint keywords authored in the visual editor.
+    enum?: Array<string | number>;
+    format?: string;
+    minLength?: number | null;
+    maxLength?: number | null;
+    minimum?: number | null;
+    maximum?: number | null;
+    default?: string | number | boolean | null;
+    description?: string;
 }
 
 @Component({
@@ -39,13 +51,15 @@ interface SchemaField {
     templateUrl: './datamodel-create.component.html',
     styleUrls: ['./datamodel-create.component.scss'],
 })
-export class DatamodelCreateComponent implements OnInit {
+export class DatamodelCreateComponent implements OnInit, HasUnsavedChanges {
+    private readonly i18n = inject(I18nService);
     private defaultSchema =
         '{\n  "type": "object",\n  "properties": {\n    "temperature": { "type": "number" },\n    "humidity": { "type": "number" },\n    "deviceId": { "type": "string" }\n  },\n  "required": ["temperature", "humidity"]\n}';
 
     public mode: 'ui' | 'code' = 'code';
     public selectedMode: Mode = Mode.CODE;
     public templateUsed: SchemaTemplate | null = null;
+    private submitted = false;
 
     public datamodelFormGroup: UntypedFormGroup;
     public editorOptions = {
@@ -77,8 +91,13 @@ export class DatamodelCreateComponent implements OnInit {
         private fb: UntypedFormBuilder,
         private router: Router,
         private dataModelService: DatamodelService,
-        private jsonSchemaService: JsonSchemaService
+        private jsonSchemaService: JsonSchemaService,
+        private toast: ToastrService
     ) {}
+
+    public hasUnsavedChanges(): boolean {
+        return this.datamodelFormGroup?.dirty && !this.submitted;
+    }
 
     public ngOnInit(): void {
         // Check for template from navigation state
@@ -123,8 +142,16 @@ export class DatamodelCreateComponent implements OnInit {
         };
         this.dataModelService
             .createDataModel(dataModelInput)
-            .subscribe((result) => {
-                this.router.navigate(['/datamodel']);
+            .subscribe({
+                next: () => {
+                    this.submitted = true;
+                    this.toast.showSuccess('Data model created');
+                    this.router.navigate(['/datamodel']);
+                },
+                error: (err) => {
+                    console.error('Failed to create data model:', err);
+                    this.toast.showError('Failed to create data model');
+                },
             });
     }
 
@@ -163,10 +190,69 @@ export class DatamodelCreateComponent implements OnInit {
             };
         }
 
-        return {
-            type: field.type,
-            // description: field.description || undefined
-        };
+        // Primitive: emit type plus any set constraint keywords.
+        const schema: any = { type: field.type };
+        this.applyConstraints(schema, field);
+        return schema;
+    }
+
+    /** Copies set (non-empty) constraint keywords onto the output schema,
+     *  applying only those relevant to the field's type. */
+    private applyConstraints(schema: any, field: SchemaField): void {
+        const isString = field.type === SchemaTypeEnum.String;
+        const isNumeric =
+            (field.type as string) === 'number' ||
+            (field.type as string) === 'integer';
+
+        if (field.description) {
+            schema.description = field.description;
+        }
+
+        if ((isString || isNumeric) && field.enum?.length) {
+            schema.enum = [...field.enum];
+        }
+
+        if (isString) {
+            if (field.format) {
+                schema.format = field.format;
+            }
+            if (this.isSetNumber(field.minLength)) {
+                schema.minLength = Number(field.minLength);
+            }
+            if (this.isSetNumber(field.maxLength)) {
+                schema.maxLength = Number(field.maxLength);
+            }
+        }
+
+        if (isNumeric) {
+            if (this.isSetNumber(field.minimum)) {
+                schema.minimum = Number(field.minimum);
+            }
+            if (this.isSetNumber(field.maximum)) {
+                schema.maximum = Number(field.maximum);
+            }
+        }
+
+        if (field.default !== undefined && field.default !== null && field.default !== '') {
+            schema.default = this.coerceDefault(field);
+        }
+    }
+
+    /** True when a numeric constraint input actually holds a value. */
+    private isSetNumber(value: number | null | undefined): boolean {
+        return value !== null && value !== undefined && !Number.isNaN(Number(value));
+    }
+
+    /** Coerces the default value to match the field type. */
+    private coerceDefault(field: SchemaField): string | number | boolean {
+        const raw = field.default as string | number | boolean;
+        if ((field.type as string) === 'number' || (field.type as string) === 'integer') {
+            return Number(raw);
+        }
+        if ((field.type as string) === 'boolean') {
+            return raw === true || raw === 'true';
+        }
+        return String(raw);
     }
 
     public async onUiToggleClick() {
@@ -201,7 +287,7 @@ export class DatamodelCreateComponent implements OnInit {
             if (!code.trim()) {
                 markers.push({
                     severity: monacoInstance.MarkerSeverity.Error,
-                    message: 'Code cannot be empty.',
+                    message: this.i18n.message('Code cannot be empty.'),
                     startLineNumber: 1,
                     startColumn: 1,
                     endLineNumber: 1,
@@ -210,16 +296,16 @@ export class DatamodelCreateComponent implements OnInit {
             }
 
             monacoInstance.editor.setModelMarkers(model, 'owner', markers);
+            this.toast.showError(
+                'Fix the JSON schema errors before switching to the visual editor.'
+            );
             return;
         }
-        console.log(this.buildSchema(JSON.parse(code)))
         this.root = this.buildSchema(JSON.parse(code));
         this.mode = Mode.UI;
     }
 
     public onCodeToggleClick() {
-        console.log(this.root);
-        console.log(this.buildSchema(this.root));
         const a = JSON.stringify(this.buildSchema(this.root), null, 2); // 2 spaces indentation and newlines
         this.datamodelFormGroup.get('code').setValue(a);
         this.mode = Mode.CODE;

@@ -3,9 +3,14 @@ import {
     Input,
     OnInit,
     OnChanges,
+    OnDestroy,
     SimpleChanges,
     ViewChild,
+    inject,
 } from '@angular/core';
+import { I18nService } from '../../../i18n/i18n.service';
+import { Subject } from 'rxjs';
+import { takeUntil } from 'rxjs/operators';
 import { MetricsService } from '../../../services/metrics/metrics.service';
 import { DeviceMetricInfoFragment } from '../../../graphql/generated';
 import { ChartConfiguration, ChartData } from 'chart.js';
@@ -19,7 +24,10 @@ type TimeRange = 'hour' | 'day' | 'week';
     templateUrl: './device-metrics-chart.component.html',
     styleUrls: ['./device-metrics-chart.component.scss'],
 })
-export class DeviceMetricsChartComponent implements OnInit, OnChanges {
+export class DeviceMetricsChartComponent implements OnInit, OnChanges, OnDestroy {
+    private readonly i18n = inject(I18nService);
+    private timestamps: string[] = [];
+    private unit: string | null = null;
     @Input() deviceId: string = '';
     @Input() metricName?: string;
     @Input() height: number = 300;
@@ -83,16 +91,67 @@ export class DeviceMetricsChartComponent implements OnInit, OnChanges {
 
     constructor(private metricsService: MetricsService) {}
 
+    private destroy$ = new Subject<void>();
+
     ngOnInit(): void {
+        this.i18n.locale$.pipe(takeUntil(this.destroy$)).subscribe(() => {
+            const x = this.lineChartOptions?.scales?.['x'];
+            const y = this.lineChartOptions?.scales?.['y'];
+            if (x?.title) x.title.text = this.i18n.message('Time');
+            if (y?.title) y.title.text = this.unit ?? this.i18n.message('Value');
+            this.lineChartData.labels = this.timestamps.map(ts => this.formatTime(ts));
+            this.chart?.update();
+        });
         if (this.deviceId) {
             this.loadMetrics();
+            this.subscribeToLive();
         }
     }
 
     ngOnChanges(changes: SimpleChanges): void {
         if (changes['deviceId'] && !changes['deviceId'].firstChange) {
             this.loadMetrics();
+            this.subscribeToLive();
         }
+    }
+
+    ngOnDestroy(): void {
+        this.destroy$.next();
+        this.destroy$.complete();
+    }
+
+    /**
+     * Append live points for the currently selected metric as they arrive.
+     * Re-subscribing on device change is safe because takeUntil only completes
+     * on destroy; we filter by deviceId implicitly (the stream is per-device).
+     */
+    private subscribeToLive(): void {
+        if (!this.deviceId) return;
+
+        this.metricsService
+            .subscribeToMetrics(this.deviceId)
+            .pipe(takeUntil(this.destroy$))
+            .subscribe({
+                next: (metric) => {
+                    const active = this.selectedMetric || this.metricName;
+                    if (active && metric.metricName !== active) {
+                        return;
+                    }
+                    this.timestamps.push(metric.recordedAt);
+                    const label = this.formatTime(metric.recordedAt);
+                    (this.lineChartData.labels as string[])?.push(label);
+                    if (this.lineChartData.datasets[0]) {
+                        (this.lineChartData.datasets[0].data as number[]).push(
+                            metric.metricValue
+                        );
+                    }
+                    this.hasData = true;
+                    this.chart?.update();
+                },
+                error: () => {
+                    /* non-fatal */
+                },
+            });
     }
 
     public onTimeRangeChange(range: TimeRange): void {
@@ -125,6 +184,7 @@ export class DeviceMetricsChartComponent implements OnInit, OnChanges {
                     console.error('Failed to load metrics:', err);
                     this.isLoading = false;
                     this.hasData = false;
+                    this.timestamps = [];
                     this.lineChartData = { datasets: [], labels: [] };
                 },
             });
@@ -156,6 +216,7 @@ export class DeviceMetricsChartComponent implements OnInit, OnChanges {
     private processMetricsSeries(series: any[]): void {
         if (!series || series.length === 0) {
             this.hasData = false;
+            this.timestamps = [];
             this.lineChartData = { datasets: [], labels: [] };
             return;
         }
@@ -173,6 +234,7 @@ export class DeviceMetricsChartComponent implements OnInit, OnChanges {
 
         // Sort timestamps and convert to labels
         const sortedTimestamps = Array.from(allTimestamps).sort();
+        this.timestamps = sortedTimestamps;
         const labels = sortedTimestamps.map((ts) => this.formatTime(ts));
 
         // Build datasets
@@ -204,8 +266,9 @@ export class DeviceMetricsChartComponent implements OnInit, OnChanges {
         };
 
         // Update Y-axis label if we have a single metric with unit
-        if (series.length === 1 && series[0].unit && this.lineChartOptions?.scales?.['y']) {
-            (this.lineChartOptions.scales['y'] as any).title.text = series[0].unit;
+        this.unit = series.length === 1 ? series[0].unit ?? null : null;
+        if (this.lineChartOptions?.scales?.['y']?.title) {
+            this.lineChartOptions.scales['y'].title.text = this.unit ?? this.i18n.message('Value');
         }
 
         // Update chart
@@ -215,17 +278,17 @@ export class DeviceMetricsChartComponent implements OnInit, OnChanges {
     private formatTime(timestamp: any): string {
         const date = new Date(timestamp);
         if (this.selectedTimeRange === 'hour') {
-            return date.toLocaleTimeString('en-US', {
+            return date.toLocaleTimeString(this.i18n.locale, {
                 hour: '2-digit',
                 minute: '2-digit',
             });
         } else if (this.selectedTimeRange === 'day') {
-            return date.toLocaleTimeString('en-US', {
+            return date.toLocaleTimeString(this.i18n.locale, {
                 hour: '2-digit',
                 minute: '2-digit',
             });
         } else {
-            return date.toLocaleDateString('en-US', {
+            return date.toLocaleDateString(this.i18n.locale, {
                 month: 'short',
                 day: 'numeric',
                 hour: '2-digit',

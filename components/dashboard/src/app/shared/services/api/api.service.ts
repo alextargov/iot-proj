@@ -5,12 +5,14 @@ import { Observable, throwError as observableThrowError } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
 import { AppConfigService } from '../app-config/app-config.service';
+import { WorkspaceContextService } from '../workspace/workspace-context.service';
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class ApiService {
     constructor(
         private readonly appConfigService: AppConfigService,
-        private readonly httpClient: HttpClient
+        private readonly httpClient: HttpClient,
+        private readonly workspace: WorkspaceContextService
     ) {}
 
     public request<T>(
@@ -24,6 +26,7 @@ export class ApiService {
 
         const requestOptions: any = {
             responseType: 'json',
+            headers: this.workspace.id ? { 'X-Workspace-ID': this.workspace.id } : {},
         };
 
         const data = options.data || {};

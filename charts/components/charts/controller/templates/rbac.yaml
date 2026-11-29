@@ -2,7 +2,6 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  namespace: iot-system
   name: configmaps-reader
 rules:
   - apiGroups: [""] # "" indicates the core API group
@@ -12,17 +11,6 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  namespace: iot-system
-  name: secrets-all
-rules:
-  - apiGroups: [""]
-    resources: ["secrets"]
-    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  namespace: iot-system
   name: deployments-all
 rules:
   - apiGroups: ["extensions", "apps"]
@@ -32,7 +20,6 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  namespace: iot-system
   name: services-all
 rules:
   - apiGroups: [""]
@@ -44,7 +31,6 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: application-editor-role
-  namespace: iot-system
 rules:
   - apiGroups:
       - func.controller
@@ -70,7 +56,6 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: application-viewer-role
-  namespace: iot-system
 rules:
   - apiGroups:
       - func.controller
@@ -92,7 +77,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: leader-election-role
-  namespace: iot-system
+  namespace: {{ .Release.Namespace }}
 rules:
   - apiGroups:
       - ""
@@ -130,7 +115,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
   name: leader-election-rolebinding
-  namespace: iot-system
+  namespace: {{ .Release.Namespace }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
@@ -138,14 +123,18 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ template "fullname" . }}
-    namespace: iot-system
+    namespace: {{ .Release.Namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
   name: manager-role
-  namespace: iot-system
 rules:
+  # Owns(Pod) uses a cluster-wide informer in the default manager cache.
+  # Writes remain covered by the namespaced image-builder role below.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
   - apiGroups:
       - func.controller
     resources:
@@ -183,7 +172,6 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
   name: manager-rolebinding
-  namespace: iot-system
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
@@ -191,13 +179,13 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ template "fullname" . }}
-    namespace: iot-system
+    namespace: {{ .Release.Namespace }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ template "fullname" . }}-image-builder
-  namespace: iot-system
+  namespace: {{ .Release.Namespace }}
   labels:
     app: {{ .Chart.Name }}
     release: {{ .Release.Name }}
@@ -206,15 +194,18 @@ metadata:
     app.kubernetes.io/managed-by: {{ .Release.Service }}
     app.kubernetes.io/instance: {{ .Release.Name }}
 rules:
-  - apiGroups: ["*"]
+  - apiGroups: [""]
     resources: ["pods", "configmaps"]
-    verbs: ["get", "watch", "create", "delete"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
 ---
 kind: RoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
   name: {{ template "fullname" . }}-image-builder
-  namespace: iot-system
+  namespace: {{ .Release.Namespace }}
   labels:
     app: {{ .Chart.Name }}
     release: {{ .Release.Name }}
@@ -225,7 +216,7 @@ metadata:
 subjects:
   - kind: ServiceAccount
     name: {{ template "fullname" . }}
-    namespace: iot-system
+    namespace: {{ .Release.Namespace }}
 roleRef:
   kind: Role
   name: {{ template "fullname" . }}-image-builder
@@ -235,7 +226,6 @@ kind: ClusterRoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
   name: {{ template "fullname" . }}-configmaps-reader
-  namespace: iot-system
   labels:
     app: {{ .Chart.Name }}
     release: {{ .Release.Name }}
@@ -246,7 +236,7 @@ metadata:
 subjects:
   - kind: ServiceAccount
     name: {{ template "fullname" . }}
-    namespace: iot-system
+    namespace: {{ .Release.Namespace }}
 roleRef:
   kind: ClusterRole
   name: configmaps-reader
@@ -256,7 +246,6 @@ kind: ClusterRoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
   name: {{ template "fullname" . }}-deployments-full
-  namespace: iot-system
   labels:
     app: {{ .Chart.Name }}
     release: {{ .Release.Name }}
@@ -267,7 +256,7 @@ metadata:
 subjects:
   - kind: ServiceAccount
     name: {{ template "fullname" . }}
-    namespace: iot-system
+    namespace: {{ .Release.Namespace }}
 roleRef:
   kind: ClusterRole
   name: deployments-all
@@ -277,7 +266,6 @@ kind: ClusterRoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
   name: {{ template "fullname" . }}-services-full
-  namespace: iot-system
   labels:
     app: {{ .Chart.Name }}
     release: {{ .Release.Name }}
@@ -288,30 +276,9 @@ metadata:
 subjects:
   - kind: ServiceAccount
     name: {{ template "fullname" . }}
-    namespace: iot-system
+    namespace: {{ .Release.Namespace }}
 roleRef:
   kind: ClusterRole
   name: services-all
-  apiGroup: rbac.authorization.k8s.io
----
-kind: ClusterRoleBinding
-apiVersion: rbac.authorization.k8s.io/v1
-metadata:
-  name: {{ template "fullname" . }}-secrets-full
-  namespace: iot-system
-  labels:
-    app: {{ .Chart.Name }}
-    release: {{ .Release.Name }}
-    helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
-    app.kubernetes.io/name: {{ template "name" . }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
-    app.kubernetes.io/instance: {{ .Release.Name }}
-subjects:
-  - kind: ServiceAccount
-    name: {{ template "fullname" . }}
-    namespace: iot-system
-roleRef:
-  kind: ClusterRole
-  name: secrets-all
   apiGroup: rbac.authorization.k8s.io
 ---

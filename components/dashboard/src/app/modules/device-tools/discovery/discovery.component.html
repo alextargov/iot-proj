@@ -1,0 +1,40 @@
+<div class="operations-page">
+    <h1>{{ 'Discovery candidates' | t }}</h1>
+    <p>{{ 'Discovery metadata is untrusted. Review URLs and choose a data model before creating a device.' | t }}</p>
+    <div class="operations-toolbar"><button mat-stroked-button (click)="refresh()" [disabled]="loading">{{ 'Refresh' | t }}</button>@if (canWrite) { <button mat-flat-button (click)="showReport = !showReport" [attr.aria-expanded]="showReport" aria-controls="candidate-report">{{ 'Report candidate' | t }}</button> }</div>
+    <mat-expansion-panel><mat-expansion-panel-header><mat-panel-title>{{ 'Collector instructions' | t }}</mat-panel-title></mat-expansion-panel-header>
+        <p>{{ 'Run the SSDP collector on the device network, not in the browser or Kubernetes pod. Report candidates through the authenticated GraphQL reportDiscoveredDevices mutation using X-Workspace-ID. No URL is fetched and no device is created automatically.' | t }}</p>
+        <p>{{ 'From components/orchestrator, replace the interface, workspace UUID and token-file path for your environment:' | t }}</p>
+        <pre class="operations-logs" tabindex="0">go run ./cmd/device-discovery --interface en0 \
+  --graphql http://localhost:8080/graphql \
+  --workspace WORKSPACE_UUID --token-file /path/to/token</pre>
+        <pre class="operations-logs" tabindex="0">mutation Report($inputs: [DiscoveredDeviceInput!]!) {{ '{' }}
+  reportDiscoveredDevices(inputs: $inputs) {{ '{' }} id name address expiresAt {{ '}' }}
+{{ '}' }}</pre>
+    </mat-expansion-panel>
+    @if (showReport && canWrite) {
+        <section id="candidate-report" class="operations-panel"><h2>{{ 'Report candidate' | t }} · SSDP</h2>
+            <form [formGroup]="form" (ngSubmit)="report()"><div class="operations-form">
+                <mat-form-field><mat-label>{{ 'Fingerprint' | t }}</mat-label><input matInput formControlName="fingerprint" required /></mat-form-field>
+                <mat-form-field><mat-label>{{ 'Name' | t }}</mat-label><input matInput formControlName="name" required /></mat-form-field>
+                <mat-form-field><mat-label>{{ 'Address' | t }}</mat-label><input matInput formControlName="address" required /></mat-form-field>
+                <mat-form-field><mat-label>{{ 'Service type' | t }}</mat-label><input matInput formControlName="serviceType" required /></mat-form-field>
+                <mat-form-field><mat-label>{{ 'Location' | t }}</mat-label><input matInput formControlName="location" /></mat-form-field>
+                <mat-form-field><mat-label>{{ 'Server' | t }}</mat-label><input matInput formControlName="server" /></mat-form-field>
+                <mat-form-field><mat-label>{{ 'TTL (seconds)' | t }}</mat-label><input matInput type="number" min="1" max="86400" formControlName="ttlSeconds" required /></mat-form-field>
+            </div><button mat-flat-button type="submit" [disabled]="saving || form.invalid">{{ 'Save' | t }}</button><button mat-button type="button" (click)="showReport = false" [disabled]="saving">{{ 'Cancel' | t }}</button></form>
+        </section>
+    }
+    @if (loading) { <p role="status">{{ 'Loading…' | t }}</p> }
+    @if (error) { <p role="alert">{{ 'Failed to load data. Please try again.' | t }}</p> }
+    @if (mutationError) { <p role="alert">{{ 'Could not save changes. Please try again.' | t }}</p> }
+    @if (!loading && !error && !candidates.length) { <p>{{ 'No candidates found' | t }}</p> }
+    <div class="operations-grid">@for (candidate of candidates; track candidate.id) {
+        <section class="operations-panel" [attr.aria-label]="candidate.name"><h2>{{ candidate.name }}</h2><dl>
+            <dt>{{ 'Address' | t }}</dt><dd>{{ candidate.address }}</dd><dt>{{ 'Protocol' | t }}</dt><dd>{{ candidate.protocol }}</dd>
+            <dt>{{ 'Service type' | t }}</dt><dd>{{ candidate.serviceType }}</dd><dt>{{ 'Location' | t }}</dt><dd>{{ candidate.location || '—' }}</dd>
+            <dt>{{ 'Server' | t }}</dt><dd>{{ candidate.server || '—' }}</dd><dt>{{ 'Last seen' | t }}</dt><dd>{{ candidate.lastSeenAt | date: 'medium': undefined: i18n.locale }}</dd>
+            <dt>{{ 'Expires' | t }}</dt><dd>{{ candidate.expiresAt | date: 'medium': undefined: i18n.locale }}</dd>
+        </dl>@if (canWrite) { <div class="operations-toolbar"><button mat-flat-button (click)="add(candidate)">{{ 'Add manually' | t }}</button><button mat-button (click)="remove(candidate)" [disabled]="busy.has(candidate.id)">{{ 'Remove candidate' | t }}</button></div> }</section>
+    }</div>
+</div>

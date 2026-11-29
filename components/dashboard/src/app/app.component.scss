@@ -190,7 +190,7 @@
 .designation {
     margin-top: 2px;
     font-size: 0.7rem;
-    color: lightgrey;
+    color: rgba(255, 255, 255, 0.6);
 }
 
 mat-divider {
@@ -207,21 +207,40 @@ mat-divider {
         padding: 16px;
         box-sizing: border-box;
         gap: 16px;
+        position: relative;
+    }
+
+    // Kiosk mode: drop the sidebar and all surrounding chrome so the dashboard
+    // fills the screen edge-to-edge. The dashboard component itself also hides
+    // its own toolbar via .dashboard--kiosk.
+    &__wrapper--kiosk {
+        padding: 0;
+        gap: 0;
+
+        .app__left-panel {
+            display: none;
+        }
+
+        .app__right-panel {
+            border-radius: 0;
+            box-shadow: none;
+        }
     }
 
     &__left-panel {
         width: 240px;
         flex-shrink: 0;
-        background: #002b5c;
-        color: white;
-        border-radius: 10px;
+        background: var(--app-sidebar-bg);
+        color: var(--app-sidebar-text);
+        border-radius: var(--app-radius);
         padding: 16px;
         text-align: center;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+        box-shadow: var(--app-shadow);
         display: flex;
         flex-direction: column;
         overflow-y: auto;
         overflow-x: hidden;
+        transition: transform 0.25s ease;
 
         &::-webkit-scrollbar {
             width: 4px;
@@ -234,6 +253,58 @@ mat-divider {
         &::-webkit-scrollbar-thumb {
             background: rgba(255, 255, 255, 0.3);
             border-radius: 2px;
+        }
+    }
+
+    // ---- Responsive (handset) ----
+    &__menu-toggle {
+        position: fixed;
+        top: 20px;
+        left: 20px;
+        z-index: 1002;
+        background: var(--app-sidebar-bg);
+        color: var(--app-sidebar-text);
+        box-shadow: var(--app-shadow);
+    }
+
+    &__backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.45);
+        z-index: 1000;
+    }
+
+    &__wrapper--handset {
+        padding: 16px;
+
+        .app__left-panel {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 260px;
+            border-radius: 0;
+            z-index: 1001;
+            transform: translateX(-110%);
+            padding-top: 64px;
+        }
+
+        .app__right-panel {
+            width: 100%;
+        }
+    }
+
+    &__wrapper--sidebar-open .app__left-panel {
+        transform: translateX(0);
+    }
+
+    &__theme-btn {
+        flex-shrink: 0;
+        color: rgba(255, 255, 255, 0.7);
+
+        &:hover {
+            color: #fff;
+            background-color: rgba(255, 255, 255, 0.1);
         }
     }
 
@@ -264,6 +335,10 @@ mat-divider {
         }
     }
 
+    &__conn-status {
+        flex-shrink: 0;
+    }
+
     &__nav {
         flex: 1;
         display: flex;
@@ -291,3 +366,8 @@ mat-divider {
     height: 100%;
     padding-bottom: 0 !important;
 }
+.app__skip-link { position: fixed; left: 12px; top: -100px; z-index: 10000; padding: 12px; border: 1px solid var(--app-border); border-radius: var(--app-radius); font: inherit; cursor: pointer; background: var(--app-surface); color: var(--app-text); }
+.app__skip-link:focus { top: 12px; }
+.app__selectors { display: grid; gap: 8px; padding: 12px 16px; color: var(--app-sidebar-text); }
+.app__selectors select { width: 100%; min-height: 36px; padding: 6px; border-radius: var(--app-radius-sm); background: var(--app-surface); color: var(--app-text); }
+.dashboard-submenu__item-info { color: inherit; min-width: 0; text-align: left; }

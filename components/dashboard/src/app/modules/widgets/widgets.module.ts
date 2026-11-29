@@ -8,10 +8,12 @@ import { WidgetsComponent } from './widget-list/widgets.component';
 import { WidgetsRoutingModule } from './widgets-routing.module';
 import { WidgetCreateComponent } from './widget-create/widget-create.component';
 import { WidgetDetailsComponent } from './widget-details/widget-details.component';
+import { WidgetExecutionsComponent } from './widget-executions/widget-executions.component';
 
 import 'blockly/blocks';
 import { BlocklyModule } from '../../shared/blockly';
 import { MatInputModule } from '@angular/material/input';
+import { MonacoEditorModule } from 'ngx-monaco-editor-v2';
 import { WidgetDeleteComponent } from './widget-delete/widget-delete.component';
 
 // Widget create sub-components
@@ -23,6 +25,7 @@ import { WidgetTemplateSelectorComponent } from './widget-create/components/widg
         WidgetsComponent,
         WidgetCreateComponent,
         WidgetDetailsComponent,
+        WidgetExecutionsComponent,
         WidgetDeleteComponent,
         // Widget create sub-components
         WidgetScheduleFormComponent,
@@ -39,6 +42,9 @@ import { WidgetTemplateSelectorComponent } from './widget-create/components/widg
         MaterialModule,
         BlocklyModule,
         MatInputModule,
+        MonacoEditorModule.forRoot({
+            baseUrl: '/assets/monaco-editor/min/vs',
+        }),
 
         WidgetsRoutingModule,
         SharedModule,

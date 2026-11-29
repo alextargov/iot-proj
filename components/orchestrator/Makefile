@@ -5,6 +5,12 @@ REGISTRY ?= alextargov
 # Full image name
 FULL_IMAGE_NAME := $(REGISTRY)/$(IMAGE_NAME):$(TAG)
 
+# The orchestrator imports the controller module from the same checkout.
+MAKEFILE_DIR := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))
+REPO_ROOT := $(abspath $(MAKEFILE_DIR)/../..)
+DOCKERFILE := $(MAKEFILE_DIR)Dockerfile
+PLATFORM ?=
+
 # Default target
 .PHONY: all
 all: build push
@@ -13,7 +19,7 @@ all: build push
 .PHONY: build
 build:
 	@echo "Building Docker image: $(FULL_IMAGE_NAME)"
-	docker build -t $(FULL_IMAGE_NAME) .
+	docker build $(if $(PLATFORM),--platform $(PLATFORM)) -f "$(DOCKERFILE)" -t "$(FULL_IMAGE_NAME)" "$(REPO_ROOT)"
 
 # Tag the Docker image (optional step if you need to retag)
 .PHONY: tag

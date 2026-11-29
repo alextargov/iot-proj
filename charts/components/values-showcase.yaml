@@ -1,0 +1,7 @@
+# Development only. Apply with values.yaml after pre-provisioning referenced secrets.
+# The SQL seed is safe by default: no automatically running rules, widgets or simulators.
+global:
+  production:
+    enabled: false
+  schemaMigrator:
+    seed: true

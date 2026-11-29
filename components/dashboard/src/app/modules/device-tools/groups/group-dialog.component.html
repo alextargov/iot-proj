@@ -1,0 +1,6 @@
+<h2 mat-dialog-title>{{ (data.group ? 'Edit group' : 'Create group') | t }}</h2>
+<form [formGroup]="form" (ngSubmit)="save()"><mat-dialog-content><div class="operations-form">
+    <mat-form-field><mat-label>{{ 'Name' | t }}</mat-label><input matInput formControlName="name" required maxlength="256" /></mat-form-field>
+    <mat-form-field><mat-label>{{ 'Description' | t }}</mat-label><textarea matInput formControlName="description"></textarea></mat-form-field>
+    <mat-form-field><mat-label>{{ 'Parent group' | t }}</mat-label><mat-select formControlName="parentId"><mat-option value="">{{ 'No parent' | t }}</mat-option>@for (group of parents; track group.id) { <mat-option [value]="group.id">{{ group.name }}</mat-option> }</mat-select></mat-form-field>
+</div>@if (error) { <p role="alert">{{ 'Could not save changes. Please try again.' | t }}</p> }</mat-dialog-content><mat-dialog-actions align="end"><button mat-button type="button" mat-dialog-close [disabled]="saving">{{ 'Cancel' | t }}</button><button mat-flat-button type="submit" [disabled]="saving || form.invalid">{{ 'Save' | t }}</button></mat-dialog-actions></form>

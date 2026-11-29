@@ -1,0 +1,39 @@
+apiVersion: networking.istio.io/v1beta1
+kind: VirtualService
+metadata:
+  name: {{ .Release.Name }}-routes
+  namespace: {{ .Release.Namespace }}
+spec:
+  hosts:
+    {{- toYaml .Values.global.istio.gateway.hosts | nindent 4 }}
+  gateways:
+    - {{ .Values.global.istio.gateway.name }}
+  http:
+    # One ordered route table prevents the SPA fallback stealing API requests.
+    - name: backend
+      match:
+        - uri:
+            exact: /graphql
+        - uri:
+            exact: /login
+          method:
+            exact: POST
+        - uri:
+            exact: /register
+          method:
+            exact: POST
+        - uri:
+            exact: /api/v1
+        - uri:
+            prefix: /api/v1/
+      route:
+        - destination:
+            host: {{ default "orchestrator" .Values.orchestrator.nameOverride | trunc 63 | trimSuffix "-" }}
+            port:
+              number: {{ .Values.global.orchestrator.graphql.external.port }}
+    - name: dashboard
+      route:
+        - destination:
+            host: {{ default "dashboard" .Values.dashboard.nameOverride | trunc 63 | trimSuffix "-" }}
+            port:
+              number: {{ .Values.global.dashboard.external.port }}

@@ -2,8 +2,10 @@ package repo
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
+	"github.com/jmoiron/sqlx"
 	"strings"
 
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
@@ -31,6 +33,7 @@ type Updater interface {
 
 type updater struct {
 	tableName        string
+	tenantColumn     string
 	updatableColumns []string
 	idColumns        []string
 }
@@ -50,6 +53,12 @@ func NewUpdater(tableName string, updatableColumns []string, idColumns []string)
 		updatableColumns: updatableColumns,
 		idColumns:        idColumns,
 	}
+}
+
+// NewTenantScopedUpdater binds scope from the authenticated caller separately
+// from entity fields, so a supplied entity cannot select another tenant.
+func NewTenantScopedUpdater(tableName string, updatableColumns []string, tenantColumn string, idColumns []string) Updater {
+	return &updater{tableName: tableName, updatableColumns: updatableColumns, tenantColumn: tenantColumn, idColumns: idColumns}
 }
 
 // NewUpdaterGlobal is a constructor for UpdaterGlobal about global entities without tenant.
@@ -144,7 +153,22 @@ func (u *updater) updateSingleWithFields(ctx context.Context, dbEntity interface
 	}
 
 	logger.C(ctx).Debugf("Executing DB query: %s", query)
-	res, err := persist.NamedExecContext(ctx, query, dbEntity)
+	var res sql.Result
+	if u.tenantColumn != "" {
+		if tenant == "" {
+			return apperrors.NewTenantRequiredError()
+		}
+		var args []interface{}
+		query, args, err = sqlx.Named(query, dbEntity)
+		if err != nil {
+			return err
+		}
+		query += " AND " + u.tenantColumn + " = ?"
+		args = append(args, tenant)
+		res, err = persist.ExecContext(ctx, sqlx.Rebind(sqlx.DOLLAR, query), args...)
+	} else {
+		res, err = persist.NamedExecContext(ctx, query, dbEntity)
+	}
 	if err = persistence.MapSQLError(ctx, err, resourceType, resource.Update, "while updating single entity from '%s' table", u.tableName); err != nil {
 		return err
 	}
@@ -158,6 +182,9 @@ func (u *updater) updateSingleWithFields(ctx context.Context, dbEntity interface
 }
 
 func (u *updater) buildQuery(fieldsToSet []string) (string, error) {
+	if len(u.idColumns) == 0 || len(fieldsToSet) == 0 {
+		return "", apperrors.NewInternalError("update requires fields and ID columns")
+	}
 	var stmtBuilder strings.Builder
 	stmtBuilder.WriteString(fmt.Sprintf("UPDATE %s SET %s WHERE", u.tableName, strings.Join(fieldsToSet, ", ")))
 	if len(u.idColumns) > 0 {
@@ -166,7 +193,6 @@ func (u *updater) buildQuery(fieldsToSet []string) (string, error) {
 			preparedIDColumns = append(preparedIDColumns, fmt.Sprintf("%s = :%s", idCol, idCol))
 		}
 		stmtBuilder.WriteString(fmt.Sprintf(" %s", strings.Join(preparedIDColumns, " AND ")))
-		stmtBuilder.WriteString(" AND")
 	}
 
 	return stmtBuilder.String(), nil

@@ -1,0 +1,4 @@
+query Workspaces {
+  workspaces { id name role isPersonal }
+  activeWorkspace { id name role isPersonal }
+}

@@ -1,5 +1,5 @@
 <mat-toolbar class="content-header--container">
-    <span>{{ title }}</span>
+    <h1 class="content-header__title">{{ translateTitle ? (title | t) : title }}</h1>
 
     <div class="content-header--buttons">
         @for (button of buttons; track button.text) {
@@ -13,7 +13,7 @@
                     <mat-icon>{{ button.icon }}</mat-icon>
                 }
                 @if (button.text) {
-                    <span>{{ button.text }}</span>
+                    <span>{{ button.text | t }}</span>
                 }
             </button>
         }

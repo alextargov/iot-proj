@@ -17,6 +17,34 @@ deployment:
     port: 80
   strategy: {}
   nodeSelector: {}
+  containerPort: 8080
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    runAsGroup: 101
+    fsGroup: 101
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  startupProbe:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 30
+  readinessProbe:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+  livenessProbe:
+    httpGet: {path: /healthz, port: http}
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
 http:
   client:
     skipSSLValidation: false

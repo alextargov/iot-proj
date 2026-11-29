@@ -11,9 +11,9 @@ import (
 const tableName string = `public.users`
 
 var (
-	updatableTableColumns = []string{"password", "updated_at"}
+	updatableTableColumns = []string{"password", "role", "updated_at"}
 	idTableColumns        = []string{"id"}
-	tableColumns          = append(idTableColumns, "username", "password", "created_at", "updated_at")
+	tableColumns          = append(idTableColumns, "username", "password", "role", "created_at", "updated_at")
 )
 
 type EntityConverter interface {
@@ -85,7 +85,29 @@ func (r *repository) Create(ctx context.Context, item model.User) error {
 	return r.creator.Create(ctx, entity)
 }
 
+func (r *repository) Update(ctx context.Context, item model.User) error {
+	logger.C(ctx).Debugf("Updating User entity with id %s", item.ID)
+	entity := r.conv.ToEntity(item)
+
+	return r.updaterGlobal.UpdateSingleGlobal(ctx, entity)
+}
+
 func (r *repository) DeleteByID(ctx context.Context, id string) error {
 	logger.C(ctx).Debugf("Deleting a user by ID %s", id)
 	return r.deleterGlobal.DeleteOneGlobal(ctx, repo.Conditions{repo.NewEqualCondition("id", id)})
+}
+
+// List returns all users (global, not tenant-scoped) — used by the admin UI.
+func (r *repository) List(ctx context.Context) ([]*model.User, error) {
+	logger.C(ctx).Debug("Listing all users")
+	var entities EntityCollection
+	if err := r.listerGlobal.ListGlobal(ctx, &entities); err != nil {
+		return nil, err
+	}
+
+	users := make([]*model.User, 0, len(entities))
+	for i := range entities {
+		users = append(users, r.conv.FromEntity(&entities[i]))
+	}
+	return users, nil
 }

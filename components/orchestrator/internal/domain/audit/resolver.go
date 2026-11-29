@@ -2,6 +2,7 @@ package audit
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
@@ -50,13 +51,16 @@ func (r *Resolver) AuditLogs(ctx context.Context, first *int, after *string) (*g
 	if first != nil {
 		pageSize = *first
 	}
+	if pageSize < 1 || pageSize > 200 {
+		return nil, fmt.Errorf("first must be between 1 and 200")
+	}
 
 	afterCursor := ""
 	if after != nil {
 		afterCursor = *after
 	}
 
-	logs, totalCount, err := r.svc.ListByTenant(ctx, tnt, pageSize, afterCursor)
+	logs, totalCount, err := r.svc.ListByTenant(ctx, tnt, pageSize+1, afterCursor)
 	if err != nil {
 		return nil, err
 	}
@@ -65,11 +69,14 @@ func (r *Resolver) AuditLogs(ctx context.Context, first *int, after *string) (*g
 		return nil, err
 	}
 
+	hasNextPage := len(logs) > pageSize
+	if hasNextPage {
+		logs = logs[:pageSize]
+	}
 	gqlLogs := r.conv.MultipleToGraphQL(logs)
 
 	// Build page info
 	var startCursor, endCursor string
-	hasNextPage := len(logs) == pageSize && totalCount > pageSize
 
 	if len(logs) > 0 {
 		startCursor = logs[0].ID
@@ -105,6 +112,9 @@ func (r *Resolver) AuditLogsForResource(ctx context.Context, resourceType string
 	pageSize := 20
 	if first != nil {
 		pageSize = *first
+	}
+	if pageSize < 1 || pageSize > 200 {
+		return nil, fmt.Errorf("first must be between 1 and 200")
 	}
 
 	logs, err := r.svc.ListByResource(ctx, tnt, resourceType, resourceID, pageSize)

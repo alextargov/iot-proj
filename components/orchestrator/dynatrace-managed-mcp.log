@@ -1,0 +1,280 @@
+2026-11-28 22:57:04.029 [info] Starting Dynatrace Managed MCP
+2026-11-28 22:57:04.035 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-28 22:57:04.039 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-28 22:57:04.041 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-28 22:57:05.823 [info] Starting Dynatrace Managed MCP
+2026-11-28 22:57:05.825 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-28 22:57:05.827 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-28 22:57:05.827 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 00:08:23.933 [info] Starting Dynatrace Managed MCP
+2026-11-29 00:08:23.938 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 00:08:23.942 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 00:08:23.944 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 00:08:25.709 [info] Starting Dynatrace Managed MCP
+2026-11-29 00:08:25.711 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 00:08:25.713 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 00:08:25.713 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 01:34:26.564 [info] Starting Dynatrace Managed MCP
+2026-11-29 01:34:26.567 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 01:34:26.569 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 01:34:26.569 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 01:34:28.174 [info] Starting Dynatrace Managed MCP
+2026-11-29 01:34:28.176 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 01:34:28.178 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 01:34:28.178 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 02:47:42.362 [info] Starting Dynatrace Managed MCP
+2026-11-29 02:47:42.369 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 02:47:42.373 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 02:47:42.375 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 02:47:44.102 [info] Starting Dynatrace Managed MCP
+2026-11-29 02:47:44.104 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 02:47:44.105 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 02:47:44.106 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 03:50:02.492 [info] Starting Dynatrace Managed MCP
+2026-11-29 03:50:02.499 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 03:50:02.503 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 03:50:02.505 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 03:50:04.226 [info] Starting Dynatrace Managed MCP
+2026-11-29 03:50:04.228 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 03:50:04.230 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 03:50:04.230 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 05:07:34.674 [info] Starting Dynatrace Managed MCP
+2026-11-29 05:07:34.680 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 05:07:34.685 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 05:07:34.686 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 05:07:36.387 [info] Starting Dynatrace Managed MCP
+2026-11-29 05:07:36.389 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 05:07:36.390 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 05:07:36.391 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 06:29:45.408 [info] Starting Dynatrace Managed MCP
+2026-11-29 06:29:45.412 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 06:29:45.416 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 06:29:45.417 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 06:29:47.009 [info] Starting Dynatrace Managed MCP
+2026-11-29 06:29:47.011 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 06:29:47.013 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 06:29:47.013 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 07:50:57.114 [info] Starting Dynatrace Managed MCP
+2026-11-29 07:50:57.120 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 07:50:57.124 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 07:50:57.125 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 07:50:58.878 [info] Starting Dynatrace Managed MCP
+2026-11-29 07:50:58.881 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 07:50:58.882 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 07:50:58.883 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 08:55:37.473 [info] Starting Dynatrace Managed MCP
+2026-11-29 08:55:37.476 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 08:55:37.478 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 08:55:37.478 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 08:55:39.351 [info] Starting Dynatrace Managed MCP
+2026-11-29 08:55:39.353 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 08:55:39.355 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 08:55:39.355 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 17:09:46.116 [info] Starting Dynatrace Managed MCP
+2026-11-29 17:09:46.118 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 17:09:46.120 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 17:09:46.121 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.
+2026-11-29 17:09:48.010 [info] Starting Dynatrace Managed MCP
+2026-11-29 17:09:48.012 [info] Initializing Dynatrace Managed MCP Server v1.1.1...
+2026-11-29 17:09:48.014 [error] Fatal error in main(): Configuration not found. Please set one of:
+  - DT_CONFIG_FILE: Path to config file (JSON or YAML)
+  - DT_ENVIRONMENT_CONFIGS: JSON string
+
+Example with file:
+  DT_CONFIG_FILE=./dt-config.yaml
+
+Example with JSON string:
+  DT_ENVIRONMENT_CONFIGS='[{"apiEndpointUrl":"...","environmentId":"..."}]'
+
+See documentation: https://github.com/dynatrace-oss/dynatrace-managed-mcp#configuration
+2026-11-29 17:09:48.014 [info] Connecting Dynatrace Telemetry via https://bf96767wvv.bf.dynatrace.com/mbeacon. You can disable this by setting DT_MCP_DISABLE_TELEMETRY=true.

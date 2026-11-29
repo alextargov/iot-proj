@@ -1,0 +1,7 @@
+fragment DeviceGroupInfo on DeviceGroup { id name description parentId deviceIds }
+query DeviceGroups($first: Int, $after: ID) { deviceGroups(first: $first, after: $after) { ...DeviceGroupInfo } }
+mutation CreateDeviceGroup($input: DeviceGroupInput!) { createDeviceGroup(input: $input) { ...DeviceGroupInfo } }
+mutation UpdateDeviceGroup($id: ID!, $input: DeviceGroupInput!) { updateDeviceGroup(id: $id, input: $input) { ...DeviceGroupInfo } }
+mutation DeleteDeviceGroup($id: ID!) { deleteDeviceGroup(id: $id) }
+mutation AssignDevicesToGroup($groupId: ID!, $deviceIds: [ID!]!) { assignDevicesToGroup(groupId: $groupId, deviceIds: $deviceIds) { ...DeviceGroupInfo } }
+mutation RemoveDevicesFromGroup($groupId: ID!, $deviceIds: [ID!]!) { removeDevicesFromGroup(groupId: $groupId, deviceIds: $deviceIds) { ...DeviceGroupInfo } }

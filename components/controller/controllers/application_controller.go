@@ -5,6 +5,7 @@ import (
 	"fmt"
 	opv1alpha1 "github.com/alextargov/iot-proj/components/controller/api/v1alpha1"
 	logger "github.com/alextargov/iot-proj/components/controller/internal/log"
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	kubeerrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -12,6 +13,7 @@ import (
 	"k8s.io/client-go/tools/record"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"time"
 )
 
 // ApplicationReconciler reconciles a Application object
@@ -36,12 +38,16 @@ func NewApplicationReconciler(statusManager StatusManager, k8sClient KubernetesC
 	}
 }
 
-//+kubebuilder:rbac:groups=controller,resources=applications,verbs=get;list;watch;create;update;patch;delete
-//+kubebuilder:rbac:groups=controller,resources=applications/status,verbs=get;update;patch
-//+kubebuilder:rbac:groups=controller,resources=applications/finalizers,verbs=update
+//+kubebuilder:rbac:groups=func.controller,resources=applications,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=func.controller,resources=applications/status,verbs=get;update;patch
+//+kubebuilder:rbac:groups=func.controller,resources=applications/finalizers,verbs=update
+//+kubebuilder:rbac:groups="",resources=pods;services;configmaps,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=apps,resources=deployments,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups="",resources=events,verbs=create;patch
 
 func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
 	log := ctrl.Log.WithValues("application", req.NamespacedName)
 	ctx = logger.ContextWithLogger(ctx, log)
 
@@ -81,6 +87,21 @@ func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		return ctrl.Result{}, nil
 	}
 
+	// Reset terminal and in-progress states whenever a new spec is submitted.
+	// Initialize also clears the old error and binds status to this run.
+	if application.Status.ObservedGeneration == nil || *application.Status.ObservedGeneration != application.Generation || application.Status.RunID != application.Spec.RunID {
+		if err := r.statusManager.Initialize(ctx, application); err != nil {
+			return r.handleInitializationError(ctx, application, err)
+		}
+		return ctrl.Result{RequeueAfter: time.Second}, nil
+	}
+	if application.Status.Phase != opv1alpha1.StateDeploymentReady && application.Status.Phase != opv1alpha1.StateError && !application.Status.InitializedAt.IsZero() && time.Since(application.Status.InitializedAt.Time) > 15*time.Minute {
+		if err := r.statusManager.DeploymentError(ctx, application, "Deployment pipeline timed out after 15 minutes"); err != nil {
+			return ctrl.Result{}, err
+		}
+		return ctrl.Result{}, nil
+	}
+
 	switch application.Status.Phase {
 	case "":
 		if err := r.statusManager.Initialize(ctx, application); err != nil {
@@ -106,7 +127,9 @@ func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		if result != nil && result.Requeue {
 			return ctrl.Result{RequeueAfter: result.RequeueAfter}, nil
 		}
-		r.Recorder.Event(application, corev1.EventTypeNormal, "BuildReady", "Image build completed successfully")
+		if application.Status.Phase == opv1alpha1.StateBuildReady {
+			r.Recorder.Event(application, corev1.EventTypeNormal, "BuildReady", "Image build completed successfully")
+		}
 	case opv1alpha1.StateBuildReady:
 		if err := r.statusManager.Deploy(ctx, application); err != nil {
 			return r.handleError(ctx, application, err, opv1alpha1.StateBuildReady, application.Name)
@@ -121,9 +144,28 @@ func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		if result != nil && result.Requeue {
 			return ctrl.Result{RequeueAfter: result.RequeueAfter}, nil
 		}
-		r.Recorder.Event(application, corev1.EventTypeNormal, "DeploymentReady", "Application deployed and ready")
+		if application.Status.Phase == opv1alpha1.StateDeploymentReady {
+			r.Recorder.Event(application, corev1.EventTypeNormal, "DeploymentReady", "Application deployed and ready (JavaScript completion is not tracked)")
+		}
+	case opv1alpha1.StateDeploymentReady:
+		// This is a long-running workload, not a completed JS job. Continue
+		// detecting crash/image-pull failures until a newer run replaces it.
+		if _, err := r.statusManager.CheckDeployReady(ctx, application); err != nil {
+			return ctrl.Result{}, err
+		}
+		if application.Status.Phase == opv1alpha1.StateDeploymentReady {
+			return ctrl.Result{RequeueAfter: 30 * time.Second}, nil
+		}
+	case opv1alpha1.StateError:
+		// Terminal failure state: the error detail lives in Status.Error. Do not
+		// requeue — the Application must be updated (new generation) to retry.
+		logger.C(ctx).Info(fmt.Sprintf("Application is in error state: %s - %s", application.Status.Error.Type, application.Status.Error.Message))
 	}
 
+	// Explicit requeue also covers lost/delayed child and status watch events.
+	if application.Status.Phase != opv1alpha1.StateDeploymentReady && application.Status.Phase != opv1alpha1.StateError {
+		return ctrl.Result{RequeueAfter: 5 * time.Second}, nil
+	}
 	return ctrl.Result{}, nil
 }
 
@@ -178,5 +220,9 @@ func (r ApplicationReconciler) handleError(ctx context.Context, app *opv1alpha1.
 func (r *ApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&opv1alpha1.Application{}).
+		Owns(&appsv1.Deployment{}).
+		Owns(&corev1.Service{}).
+		Owns(&corev1.ConfigMap{}).
+		Owns(&corev1.Pod{}).
 		Complete(r)
 }

@@ -28,17 +28,19 @@ func NewJwtWrapper(c Config) *JwtWrapper {
 	}
 }
 
-// JwtClaim adds email as a claim to the token
+// JwtClaim adds the username and role as claims to the token
 type JwtClaim struct {
 	Username string
+	Role     string
 	jwt.StandardClaims
 }
 
 // GenerateToken generates a jwt token
-func (j *JwtWrapper) GenerateToken(username string) (string, error) {
+func (j *JwtWrapper) GenerateToken(username, role string) (string, error) {
 	now := time.Now().Local()
 	claims := &JwtClaim{
 		Username: username,
+		Role:     role,
 		StandardClaims: jwt.StandardClaims{
 			ExpiresAt: now.Add(time.Hour * time.Duration(j.ExpirationHours)).Unix(),
 			Issuer:    j.Issuer,
@@ -62,6 +64,9 @@ func (j *JwtWrapper) ValidateToken(signedToken string) (claims *JwtClaim, err er
 		signedToken,
 		&JwtClaim{},
 		func(token *jwt.Token) (interface{}, error) {
+			if token.Method != jwt.SigningMethodHS256 {
+				return nil, errors.New("unsupported JWT signing algorithm")
+			}
 			return []byte(j.SecretKey), nil
 		},
 	)
@@ -74,6 +79,9 @@ func (j *JwtWrapper) ValidateToken(signedToken string) (claims *JwtClaim, err er
 	if !ok {
 		err = errors.New("couldn't parse claims")
 		return
+	}
+	if !token.Valid || claims.Issuer != j.Issuer {
+		return nil, errors.New("invalid JWT issuer or signature")
 	}
 
 	if claims.ExpiresAt < time.Now().Local().Unix() {

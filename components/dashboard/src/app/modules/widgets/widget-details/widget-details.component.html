@@ -1,1 +1,165 @@
-<p>widget-details works!</p>
+<app-content-header [title]="widget?.name || ('Widget' | t)" [translateTitle]="false"></app-content-header>
+
+<div class="widget-details">
+    @if (loading) {
+        <app-loading-state message="Loading widget…"></app-loading-state>
+    } @else if (loadError || !widget) {
+        <app-error-state
+            title="Widget not found"
+            message="This widget could not be loaded. It may have been deleted."
+            retryText="Back to widgets"
+            [retry]="onBack.bind(this)"
+        ></app-error-state>
+    } @else {
+        <div class="widget-details__toolbar">
+            <button mat-stroked-button (click)="onBack()">
+                <mat-icon>arrow_back</mat-icon>
+                {{ 'Back' | t }}
+            </button>
+            <span class="widget-details__spacer"></span>
+            @if (canWrite) {
+                <button
+                    mat-flat-button
+                    color="primary"
+                    (click)="onRunNow()"
+                    [disabled]="running"
+                    [matTooltip]="'Trigger an immediate run now' | t"
+                >
+                    @if (running) {
+                        <mat-spinner diameter="18"></mat-spinner>
+                    } @else {
+                        <mat-icon>play_arrow</mat-icon>
+                    }
+                    {{ 'Run now' | t }}
+                </button>
+                <button mat-stroked-button color="primary" (click)="onEdit()">
+                    <mat-icon>edit</mat-icon>
+                    {{ 'Edit' | t }}
+                </button>
+                <button mat-stroked-button color="warn" (click)="onDelete()">
+                    <mat-icon>delete</mat-icon>
+                    {{ 'Delete' | t }}
+                </button>
+            }
+        </div>
+
+        <div class="widget-details__grid">
+            <mat-card class="widget-details__card">
+                <mat-card-header>
+                    <mat-card-title>{{ 'Overview' | t }}</mat-card-title>
+                </mat-card-header>
+                <mat-card-content>
+                    <dl class="widget-details__meta">
+                        <dt>{{ 'Status' | t }}</dt>
+                        <dd>
+                            <span
+                                class="widget-details__status"
+                                [class.widget-details__status--active]="
+                                    widget.status === 'ACTIVE'
+                                "
+                            >
+                                {{ widget.status | t }}
+                            </span>
+                        </dd>
+
+                        <dt>{{ 'Description' | t }}</dt>
+                        <dd>{{ widget.description || '—' }}</dd>
+
+                        <dt>{{ 'Schedule' | t }}</dt>
+                        <dd>
+                            @if (widget.schedule) {
+                                {{ formatSchedule(widget.schedule) | t }}
+                                <code class="widget-details__cron">{{ widget.schedule }}</code>
+                            } @else {
+                                {{ 'Not scheduled' | t }}
+                            }
+                        </dd>
+
+                        <dt>{{ 'Next run' | t }}</dt>
+                        <dd>
+                            @if (nextRunDate) {
+                                {{ nextRunDate | localizedDate: 'medium' }}
+                            } @else if (widget.schedule && widget.status !== 'ACTIVE') {
+                                {{ 'Paused (widget inactive)' | t }}
+                            } @else {
+                                —
+                            }
+                        </dd>
+
+                        <dt>{{ 'Last executed' | t }}</dt>
+                        <dd>
+                            {{
+                                widget.lastExecutedAt
+                                    ? (widget.lastExecutedAt | localizedDate: 'medium')
+                                    : ('Never' | t)
+                            }}
+                        </dd>
+
+                        <dt>{{ 'Created' | t }}</dt>
+                        <dd>{{ widget.createdAt | localizedDate: 'medium' }}</dd>
+
+                        <dt>{{ 'Updated' | t }}</dt>
+                        <dd>{{ widget.updatedAt | localizedDate: 'medium' }}</dd>
+                    </dl>
+                </mat-card-content>
+            </mat-card>
+
+            <mat-card class="widget-details__card">
+                <mat-card-header>
+                    <mat-card-title>
+                        {{ 'Linked devices' | t }} ({{ linkedDevices.length }})
+                    </mat-card-title>
+                </mat-card-header>
+                <mat-card-content>
+                    @if (linkedDevices.length) {
+                        <mat-action-list>
+                            @for (d of linkedDevices; track d.id) {
+                                <button type="button" mat-list-item [routerLink]="['/devices', d.id]">
+                                    <mat-icon matListItemIcon>developer_board</mat-icon>
+                                    <span matListItemTitle>{{ d.name }}</span>
+                                </button>
+                            }
+                        </mat-action-list>
+                    } @else {
+                        <app-empty-state
+                            icon="developer_board"
+                            title="No linked devices"
+                            message="This widget is not linked to any devices."
+                        ></app-empty-state>
+                    }
+                </mat-card-content>
+            </mat-card>
+        </div>
+
+        <mat-card class="widget-details__card">
+            <mat-card-header>
+                <mat-card-title>{{ 'Generated code' | t }}</mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+                @if (widget.code) {
+                    <ngx-monaco-editor
+                        class="widget-details__editor"
+                        [options]="codeEditorOptions"
+                        [ngModel]="widget.code"
+                        [ngModelOptions]="{ standalone: true }"
+                    ></ngx-monaco-editor>
+                } @else {
+                    <app-empty-state
+                        icon="code_off"
+                        title="No code generated"
+                        message="This widget has no generated code yet."
+                    ></app-empty-state>
+                }
+            </mat-card-content>
+        </mat-card>
+
+        <mat-card class="widget-details__card">
+            <mat-card-header>
+                <mat-card-title>{{ 'Execution logs' | t }}</mat-card-title>
+            </mat-card-header>
+            <mat-card-content>
+                <app-widget-executions [widgetId]="widget.id"></app-widget-executions>
+            </mat-card-content>
+        </mat-card>
+    }
+</div>

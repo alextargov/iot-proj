@@ -83,6 +83,13 @@ func (p *PodManager) Get(ctx context.Context, name, namespace string) (*v1.Pod, 
 	return p.clientset.CoreV1().Pods(ns).Get(ctx, name, metav1.GetOptions{})
 }
 
+func (p *PodManager) List(ctx context.Context, namespace, selector string) (*v1.PodList, error) {
+	if namespace == "" {
+		namespace = p.namespace
+	}
+	return p.clientset.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{LabelSelector: selector, Limit: 100})
+}
+
 // DeploymentManager wraps the Kubernetes Deployments interface to provide a Get method
 type DeploymentManager struct {
 	clientset *kubernetes.Clientset

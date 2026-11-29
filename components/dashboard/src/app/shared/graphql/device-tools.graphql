@@ -1,0 +1,16 @@
+fragment SimulatorInfo on DeviceSimulator {
+  id deviceId name metricName unit pattern minValue maxValue intervalSeconds periodSeconds
+  simulateOperations state sampleCount lastRunAt lastError createdAt updatedAt
+}
+query DeviceSimulators { deviceSimulators { ...SimulatorInfo } }
+mutation CreateDeviceSimulator($input: DeviceSimulatorInput!) { createDeviceSimulator(input: $input) { ...SimulatorInfo } }
+mutation UpdateDeviceSimulator($id: ID!, $input: DeviceSimulatorInput!) { updateDeviceSimulator(id: $id, input: $input) { ...SimulatorInfo } }
+mutation DeleteDeviceSimulator($id: ID!) { deleteDeviceSimulator(id: $id) }
+mutation SetDeviceSimulatorState($id: ID!, $state: SimulatorState!) { setDeviceSimulatorState(id: $id, state: $state) { ...SimulatorInfo } }
+
+fragment DiscoveryInfo on DiscoveredDevice {
+  id fingerprint name protocol address serviceType location server lastSeenAt expiresAt
+}
+query DiscoveredDevices { discoveredDevices { ...DiscoveryInfo } }
+mutation ReportDiscoveredDevices($inputs: [DiscoveredDeviceInput!]!) { reportDiscoveredDevices(inputs: $inputs) { ...DiscoveryInfo } }
+mutation RemoveDiscoveredDevice($id: ID!) { removeDiscoveredDevice(id: $id) }

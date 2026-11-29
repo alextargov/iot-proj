@@ -3,6 +3,7 @@ package persistence
 import (
 	"context"
 	"database/sql"
+	"sync"
 	"time"
 
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/apperrors"
@@ -61,12 +62,33 @@ func (db *db) Stats() sql.DBStats {
 
 // Begin missing godoc
 func (db *db) Begin() (PersistenceTx, error) {
-	tx, err := db.sqlDB.Beginx()
+	return db.BeginContext(context.Background())
+}
+
+// BeginContext bounds both waiting for a pooled connection and the transaction
+// lifetime, while preserving the existing Transactioner interface for callers.
+func (db *db) BeginContext(ctx context.Context) (PersistenceTx, error) {
+	tx, err := db.sqlDB.BeginTxx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
 	customTx := &Transaction{
 		Tx:        tx,
 		committed: false,
 	}
 	return PersistenceTx(customTx), err
+}
+
+func BeginContext(ctx context.Context, transact Transactioner) (PersistenceTx, error) {
+	if contextual, ok := transact.(interface {
+		BeginContext(context.Context) (PersistenceTx, error)
+	}); ok {
+		return contextual.BeginContext(ctx)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return transact.Begin()
 }
 
 // RollbackUnlessCommitted missing godoc
@@ -77,7 +99,10 @@ func (db *db) RollbackUnlessCommitted(ctx context.Context, tx PersistenceTx) (di
 		db.rollback(ctx, tx)
 		return true
 	}
-	if customTx.committed {
+	customTx.mu.Lock()
+	committed := customTx.committed
+	customTx.mu.Unlock()
+	if committed {
 		return false
 	}
 	db.rollback(ctx, customTx)
@@ -95,18 +120,34 @@ func (db *db) rollback(ctx context.Context, tx PersistenceTx) {
 // Transaction missing godoc
 type Transaction struct {
 	*sqlx.Tx
-	committed bool
+	mu          sync.Mutex
+	committed   bool
+	finished    bool
+	afterCommit []commitCallback
+	savepoints  []callbackSavepoint
 }
 
 // Commit missing godoc
 func (db *Transaction) Commit() error {
-	if db.committed {
+	db.mu.Lock()
+	if db.finished {
+		db.mu.Unlock()
 		return apperrors.NewInternalError("transaction already committed")
 	}
+	db.finished = true
+	callbacks := db.afterCommit
+	db.afterCommit, db.savepoints = nil, nil
 	if err := db.Tx.Commit(); err != nil {
+		db.mu.Unlock()
 		return errors.Wrap(err, "while committing transaction")
 	}
 	db.committed = true
+	db.mu.Unlock()
+	// A callback failure cannot undo a committed transaction or make callers
+	// retry it. Each callback is isolated, including from panics.
+	for _, callback := range callbacks {
+		runCommitCallback(callback)
+	}
 	return nil
 }
 
@@ -155,7 +196,7 @@ func waitForPersistance(ctx context.Context, conf DatabaseConfig, retryCount int
 		err = sqlxDB.PingContext(ctxWithTimeout)
 		cancelFunc()
 		if err != nil {
-			logger.C(ctx).Infof("Got error on pinging DB with connection string %s: %v", conf.GetConnString(), err)
+			logger.C(ctx).Info("Database ping failed; retrying connection")
 			continue
 		}
 

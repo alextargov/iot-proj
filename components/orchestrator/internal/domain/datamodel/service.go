@@ -2,10 +2,13 @@ package datamodel
 
 import (
 	"context"
+	"strconv"
 	"time"
 
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/access"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/workspace"
 	"github.com/pkg/errors"
 )
 
@@ -66,6 +69,10 @@ func (s *service) ListDataModels(ctx context.Context) ([]*model.DataModel, error
 }
 
 func (s *service) CreateDataModel(ctx context.Context, input model.DataModelInput) (*model.DataModel, error) {
+	actor, err := workspace.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return nil, errors.Wrapf(err, "while loading tenant from context")
@@ -87,7 +94,7 @@ func (s *service) CreateDataModel(ctx context.Context, input model.DataModelInpu
 		Schema:            input.Schema,
 		ChangeDescription: stringPtr("Initial version"),
 		CreatedAt:         time.Now(),
-		CreatedBy:         &tnt,
+		CreatedBy:         &actor.ID,
 	}
 	if err = s.repo.CreateVersion(ctx, version); err != nil {
 		return nil, errors.Wrapf(err, "while creating initial data model version")
@@ -102,6 +109,10 @@ func (s *service) CreateDataModel(ctx context.Context, input model.DataModelInpu
 }
 
 func (s *service) UpdateDataModel(ctx context.Context, id string, input model.UpdateDataModelInput) (*model.DataModel, error) {
+	actor, err := workspace.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return nil, errors.Wrapf(err, "while loading tenant from context")
@@ -138,7 +149,7 @@ func (s *service) UpdateDataModel(ctx context.Context, id string, input model.Up
 			Schema:            *input.Schema,
 			ChangeDescription: input.ChangeDescription,
 			CreatedAt:         time.Now(),
-			CreatedBy:         &tnt,
+			CreatedBy:         &actor.ID,
 		}
 		if err = s.repo.CreateVersion(ctx, version); err != nil {
 			return nil, errors.Wrapf(err, "while creating data model version")
@@ -189,6 +200,9 @@ func (s *service) DeleteDataModel(ctx context.Context, id string) error {
 }
 
 func (s *service) ListVersions(ctx context.Context, dataModelID string) ([]*model.DataModelVersion, error) {
+	if err := access.Require(ctx, "DataModel", dataModelID); err != nil {
+		return nil, err
+	}
 	versions, err := s.repo.ListVersions(ctx, dataModelID)
 	if err != nil {
 		return nil, errors.Wrapf(err, "while listing versions for data model %s", dataModelID)
@@ -198,6 +212,9 @@ func (s *service) ListVersions(ctx context.Context, dataModelID string) ([]*mode
 }
 
 func (s *service) GetVersion(ctx context.Context, dataModelID string, versionNumber int) (*model.DataModelVersion, error) {
+	if err := access.Require(ctx, "DataModel", dataModelID); err != nil {
+		return nil, err
+	}
 	version, err := s.repo.GetVersion(ctx, dataModelID, versionNumber)
 	if err != nil {
 		return nil, errors.Wrapf(err, "while getting version %d for data model %s", versionNumber, dataModelID)
@@ -207,6 +224,10 @@ func (s *service) GetVersion(ctx context.Context, dataModelID string, versionNum
 }
 
 func (s *service) RollbackToVersion(ctx context.Context, dataModelID string, toVersion int) (*model.DataModel, error) {
+	actor, err := workspace.CurrentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return nil, errors.Wrapf(err, "while loading tenant from context")
@@ -227,7 +248,7 @@ func (s *service) RollbackToVersion(ctx context.Context, dataModelID string, toV
 	existing.CurrentVersion++
 	existing.Schema = targetVersion.Schema
 
-	changeDesc := "Rolled back to version " + string(rune('0'+toVersion))
+	changeDesc := "Rolled back to version " + strconv.Itoa(toVersion)
 	version := model.DataModelVersion{
 		ID:                s.uuidService.Generate(),
 		DataModelID:       dataModelID,
@@ -235,7 +256,7 @@ func (s *service) RollbackToVersion(ctx context.Context, dataModelID string, toV
 		Schema:            targetVersion.Schema,
 		ChangeDescription: &changeDesc,
 		CreatedAt:         time.Now(),
-		CreatedBy:         &tnt,
+		CreatedBy:         &actor.ID,
 	}
 	if err = s.repo.CreateVersion(ctx, version); err != nil {
 		return nil, errors.Wrapf(err, "while creating rollback version")

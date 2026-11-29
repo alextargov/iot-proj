@@ -1,5 +1,6 @@
 import { Injectable, Inject } from '@angular/core';
 import { defaultsDeep } from 'lodash';
+import { environment } from '../../../../environments/environment';
 
 export interface IAppConfigInterface {
     APP_API_URL: string;
@@ -7,18 +8,16 @@ export interface IAppConfigInterface {
     APP_REGISTER_URL: string;
 }
 
-const defaultConfig: IAppConfigInterface = {
-    APP_API_URL: 'http://localhost:8080',
-    APP_LOGIN_URL: '/login',
-    APP_REGISTER_URL: '/register',
-};
+export function defaultAppConfig(production = environment.production): IAppConfigInterface {
+    return { APP_API_URL: production ? '' : 'http://localhost:8080', APP_LOGIN_URL: '/login', APP_REGISTER_URL: '/register' };
+}
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class AppConfigService {
     private readonly config: IAppConfigInterface;
 
     constructor(@Inject('app.config') appConfig: IAppConfigInterface) {
-        this.config = defaultsDeep(appConfig, defaultConfig);
+        this.config = defaultsDeep(appConfig, defaultAppConfig());
     }
 
     public get(key: string): string {

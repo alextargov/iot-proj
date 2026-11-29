@@ -43,16 +43,10 @@ import {
 } from 'src/app/shared/graphql/generated';
 import { ToastrService } from '../../../shared/services/toastr/toastr.service';
 import { WidgetService } from '../../../shared/services/widget/widget.service';
-import { Router } from '@angular/router';
-import {
-    WIDGET_TEMPLATES,
-    TEMPLATE_CATEGORIES,
-    WidgetTemplate,
-} from '../../../shared/templates/widget-templates';
-import {
-    SCHEDULE_PRESETS,
-    SchedulePreset,
-} from '../../../shared/constants/schedule-presets';
+import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
+import { Router, ActivatedRoute } from '@angular/router';
+import { WidgetTemplate } from '../../../shared/templates/widget-templates';
+import { WidgetScheduleFormComponent } from './components/widget-schedule-form/widget-schedule-form.component';
 
 @Component({
     standalone: false,
@@ -66,22 +60,19 @@ import {
         },
     ],
 })
-export class WidgetCreateComponent implements OnInit {
+export class WidgetCreateComponent implements OnInit, HasUnsavedChanges {
     public readonly NAME_MAX_LENGTH = 64;
     public readonly DESCRIPTION_MAX_LENGTH = 256;
     public readonly separatorKeysCodes: number[] = [ENTER, COMMA];
     public isLoaded = false;
 
     // Template selection
-    public templates = WIDGET_TEMPLATES;
-    public templateCategories = TEMPLATE_CATEGORIES;
     public selectedTemplate: WidgetTemplate | null = null;
 
-    // Schedule selection
-    public schedulePresets = SCHEDULE_PRESETS;
-    public selectedPreset: SchedulePreset | null = null;
-    public customSchedule: string = '';
-    public enableScheduling: boolean = false;
+    // Schedule prefill passed to the schedule sub-form (duplicate/edit).
+    public prefillSchedule?: string;
+    public reviewSchedule = 'Manual (no schedule)';
+    public isSaving = false;
 
     private readonly aggregationOperations: any[] = [
         {
@@ -158,7 +149,10 @@ export class WidgetCreateComponent implements OnInit {
     public label: Label = new Label('ExampleLabel', 'TestLabel');
     public workspaceXML: string;
     public workspaceCode: string;
+    private submitted = false;
     private duplicateWorkspace: string | null = null;
+    public editId: string | null = null;
+    private prefillDeviceIds: string[] = [];
 
     public config: BlocklyConfig = {
         trashcan: true,
@@ -180,6 +174,9 @@ export class WidgetCreateComponent implements OnInit {
 
     private blocklyComponent: BlocklyComponent;
 
+    @ViewChild(WidgetScheduleFormComponent)
+    public scheduleForm?: WidgetScheduleFormComponent;
+
     @ViewChild('blockly', { static: false }) set blockly(
         content: BlocklyComponent
     ) {
@@ -190,6 +187,7 @@ export class WidgetCreateComponent implements OnInit {
 
     constructor(
         private router: Router,
+        private route: ActivatedRoute,
         private formBuilder: UntypedFormBuilder,
         private deviceService: DeviceService,
         private widgetService: WidgetService,
@@ -197,68 +195,101 @@ export class WidgetCreateComponent implements OnInit {
     ) {}
 
     ngOnInit(): void {
-        const duplicateData = history.state?.duplicate;
+        this.editId = this.route.snapshot.paramMap.get('id');
 
+        // Build the form empty first; pre-fill values are applied once the
+        // source (duplicate payload or the fetched widget in edit mode) is known.
         this.detailsFormGroup = this.formBuilder.group({
             name: [
-                duplicateData?.name || '',
+                '',
                 [
                     Validators.required,
                     Validators.maxLength(this.NAME_MAX_LENGTH),
                 ],
             ],
             description: [
-                duplicateData?.description || '',
+                '',
                 Validators.maxLength(this.DESCRIPTION_MAX_LENGTH),
             ],
             isActive: [true],
             device: [''],
         });
 
-        // Store duplicate data for later use when devices are loaded
-        const duplicateDeviceIds = duplicateData?.deviceIds || [];
-        this.duplicateWorkspace = duplicateData?.workspace || null;
-        if (duplicateData?.code) {
-            this.workspaceCode = duplicateData.code;
-        }
-
-        // Restore schedule from duplicate data
-        if (duplicateData?.schedule) {
-            this.enableScheduling = true;
-            const preset = SCHEDULE_PRESETS.find(p => p.value === duplicateData.schedule);
-            if (preset) {
-                this.selectedPreset = preset;
-            } else {
-                // Custom cron expression
-                this.selectedPreset = SCHEDULE_PRESETS.find(p => p.value === 'custom') || null;
-                this.customSchedule = duplicateData.schedule;
+        if (this.editId) {
+            this.widgetService.getById(this.editId).subscribe({
+                next: (widget) => {
+                    if (widget) {
+                        this.applyPrefill(widget);
+                    } else {
+                        this.toast.showError('Widget not found');
+                    }
+                    this.loadDevices();
+                },
+                error: (err) => {
+                    console.error('Failed to load widget:', err);
+                    this.toast.showError('Failed to load widget');
+                    this.loadDevices();
+                },
+            });
+        } else {
+            const duplicateData = history.state?.duplicate;
+            if (duplicateData) {
+                this.applyPrefill(duplicateData);
             }
+            this.loadDevices();
+        }
+    }
+
+    // applyPrefill seeds the form + workspace + schedule from an existing widget
+    // (used for both duplicate and edit). Device pre-selection happens in
+    // loadDevices once the device list is available.
+    private applyPrefill(source: any): void {
+        this.detailsFormGroup.patchValue({
+            name: source.name || '',
+            description: source.description || '',
+            isActive: source.status ? source.status === WidgetStatus.Active : true,
+        });
+
+        this.prefillDeviceIds = source.deviceIds || [];
+        this.duplicateWorkspace = source.workspace || null;
+        // Seed workspaceXML so an untouched Blockly editor still saves the
+        // original workspace (workspaceChange only fires on edits).
+        if (source.workspace) {
+            this.workspaceXML = source.workspace;
+        }
+        if (source.code) {
+            this.workspaceCode = source.code;
         }
 
+        if (source.schedule) {
+            this.prefillSchedule = source.schedule;
+        }
+    }
+
+    private loadDevices(): void {
         this.deviceService.getAllDevices().subscribe({
             next: (deviceList) => {
                 this.devices = deviceList;
-                console.log('Devices loaded:', deviceList);
 
-                // Pre-select devices from duplicate data
-                if (duplicateDeviceIds.length > 0) {
+                // Pre-select devices from the pre-fill source
+                if (this.prefillDeviceIds.length > 0) {
                     deviceList.forEach((device) => {
-                        if (duplicateDeviceIds.includes(device.id)) {
+                        if (this.prefillDeviceIds.includes(device.id)) {
                             this.selectedDevices.add(device);
                         }
                     });
                 }
 
-            this.isLoaded = true;
+                this.isLoaded = true;
 
-            this.filteredDevices = this.detailsFormGroup
-                .get('device')
-                .valueChanges.pipe(
-                    startWith(null),
-                    map((device: string | null) =>
-                        device ? this._filter(device) : this.devices.slice()
-                    )
-                );
+                this.filteredDevices = this.detailsFormGroup
+                    .get('device')
+                    .valueChanges.pipe(
+                        startWith(null),
+                        map((device: string | null) =>
+                            device ? this._filter(device) : this.devices.slice()
+                        )
+                    );
             },
             error: (err) => {
                 console.error('Failed to load devices:', err);
@@ -336,7 +367,6 @@ export class WidgetCreateComponent implements OnInit {
 
     onCode(code: string) {
         this.workspaceCode = code;
-        console.log(code);
     }
 
     removeDevice(keyword) {
@@ -349,14 +379,42 @@ export class WidgetCreateComponent implements OnInit {
         this.deviceInput.nativeElement.value = '';
     }
 
-    public async onSaveClick(): Promise<void> {
-        const model = this.convertToModel();
-        this.widgetService.create(model).subscribe((data) => {
-            console.log('success', data);
-            this.toast.showSuccess('Successfully created widget');
-        });
+    public hasUnsavedChanges(): boolean {
+        return this.detailsFormGroup?.dirty && !this.submitted;
+    }
 
-        await this.router.navigate(['widgets']);
+    public async onSaveClick(): Promise<void> {
+        if (this.isSaving) {
+            return;
+        }
+
+        const model = this.convertToModel();
+        this.isSaving = true;
+        if (this.editId) {
+            this.widgetService.update(this.editId, model).subscribe({
+                next: () => {
+                    this.submitted = true;
+                    this.toast.showSuccess('Successfully updated widget');
+                    this.router.navigate(['widgets']);
+                },
+                error: () => {
+                    this.toast.showError('Failed to update widget');
+                    this.isSaving = false;
+                },
+            });
+        } else {
+            this.widgetService.create(model).subscribe({
+                next: () => {
+                    this.submitted = true;
+                    this.toast.showSuccess('Successfully created widget');
+                    this.router.navigate(['widgets']);
+                },
+                error: () => {
+                    this.toast.showError('Failed to create widget');
+                    this.isSaving = false;
+                },
+            });
+        }
     }
 
     private convertToModel(): WidgetInput {
@@ -371,20 +429,22 @@ export class WidgetCreateComponent implements OnInit {
             deviceIds: Array.from(this.selectedDevices.values()).map(
                 (device) => device.id
             ),
-            schedule: this.getScheduleValue(),
+            schedule: this.scheduleForm?.getScheduleValue() ?? null,
         };
     }
 
-    private getScheduleValue(): string | null {
-        if (!this.enableScheduling) return null;
-        if (this.selectedPreset?.value === 'custom') {
-            return this.customSchedule || null;
-        }
-        return this.selectedPreset?.value || null;
+    public onScheduleChange(_schedule: string | null): void {
+        // Schedule value is read from the sub-form at save time; this handler
+        // exists so the parent can react to changes if needed in future.
     }
 
-    public onPresetChange(preset: SchedulePreset): void {
-        this.selectedPreset = preset;
+    public onResetClick(stepper: { reset: () => void }): void {
+        // The refactor moved schedule + template state into sub-forms, so Reset
+        // must clear them explicitly rather than relying on stepper.reset().
+        this.scheduleForm?.reset();
+        this.selectedTemplate = null;
+        this.reviewSchedule = 'Manual (no schedule)';
+        stepper.reset();
     }
 
     private _filter(value: string): DeviceInfoFragment[] {
@@ -403,7 +463,6 @@ export class WidgetCreateComponent implements OnInit {
         this.buildBlocklyToolbox();
 
         setTimeout(() => {
-            console.log(this.blocklyComponent);
             this.blocklyComponent.resize();
 
             // Restore workspace from duplicate data if available
@@ -421,10 +480,6 @@ export class WidgetCreateComponent implements OnInit {
         this.selectedTemplate = template;
     }
 
-    public getTemplatesByCategory(categoryId: string): WidgetTemplate[] {
-        return this.templates.filter((t) => t.category === categoryId);
-    }
-
     public workspaceChange(event) {
         if (!event || !event.workspaceId) {
             return;
@@ -435,6 +490,12 @@ export class WidgetCreateComponent implements OnInit {
     public onSelectionChange(event: StepperSelectionEvent) {
         if (event.selectedIndex === 1) {
             this.onNavigateToBlockly();
+        }
+        if (event.selectedIndex === 2) {
+            // Snapshot the schedule for the Review step so the template binds
+            // to a stable field rather than calling the sub-form getter in CD.
+            this.reviewSchedule =
+                this.scheduleForm?.getScheduleValue() || 'Manual (no schedule)';
         }
     }
 }

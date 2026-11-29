@@ -1,0 +1,11 @@
+query WidgetExecutions($widgetId: ID!, $first: Int, $after: PageCursor) {
+  widgetExecutions(widgetId: $widgetId, first: $first, after: $after) {
+    data { id widgetId status trigger createdAt updatedAt finishedAt message }
+    totalCount
+    pageInfo { endCursor hasNextPage }
+  }
+}
+
+query WidgetExecutionLogs($widgetId: ID!, $executionId: ID!, $tailLines: Int) {
+  widgetExecutionLogs(widgetId: $widgetId, executionId: $executionId, tailLines: $tailLines)
+}

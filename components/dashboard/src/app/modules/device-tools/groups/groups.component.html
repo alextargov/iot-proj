@@ -1,0 +1,23 @@
+<div class="operations-page">
+    <h1>{{ 'Device groups' | t }}</h1>
+    <div class="operations-toolbar"><button mat-stroked-button (click)="refresh()" [disabled]="loading || busy">{{ 'Refresh' | t }}</button>@if (canWrite) { <button mat-flat-button (click)="configure()" [disabled]="loading || error || busy">{{ 'Create group' | t }}</button> }</div>
+    @if (loading) { <p role="status">{{ 'Loading…' | t }}</p> }
+    @if (error) { <p role="alert">{{ 'Failed to load data. Please try again.' | t }}</p> }
+    @if (mutationError) { <p role="alert">{{ 'Could not save changes. Please try again.' | t }}</p> }
+    <div class="operations-grid">
+        <section class="operations-panel"><h2>{{ 'Device groups' | t }}</h2><mat-form-field><mat-label>{{ 'Filter groups' | t }}</mat-label><input matInput [(ngModel)]="search" /></mat-form-field>
+            <nav [attr.aria-label]="'Device groups' | t">@for (row of hierarchy; track row.group.id) {
+                <button mat-button (click)="select(row.group.id)" [disabled]="busy" [style.margin-left.px]="row.depth * 16" [attr.aria-pressed]="selectedId === row.group.id">{{ row.group.name }} ({{ row.group.deviceIds.length }})</button><br />
+            }</nav>@if (!loading && !error && !hierarchy.length) { <p>{{ 'No results' | t }}</p> }
+        </section>
+        <section class="operations-panel">
+            @if (selected; as group) {
+                <h2>{{ group.name }}</h2><p>{{ group.description }}</p>
+                <div class="operations-toolbar"><button type="button" mat-stroked-button routerLink="/devices" [queryParams]="{ group: group.id }">{{ 'View devices' | t }}</button>@if (canWrite) { <button mat-button (click)="configure(group)" [disabled]="busy">{{ 'Edit group' | t }}</button><button mat-button (click)="deleteGroup()" [disabled]="busy">{{ 'Delete' | t }}</button> }</div>
+                @if (canWrite) { <div class="operations-toolbar"><mat-form-field><mat-label>{{ 'Select a device' | t }}</mat-label><mat-select [(ngModel)]="selectedDevices" multiple [disabled]="busy">@for (d of availableDevices; track d.id) { <mat-option [value]="d.id">{{ d.name }}</mat-option> }</mat-select><mat-hint>{{ 'Select up to 100 devices.' | t }}</mat-hint></mat-form-field><button mat-flat-button (click)="assign()" [disabled]="busy || !selectedDevices.length || selectedDevices.length > 100">{{ 'Assign device' | t }}</button></div> }
+                <ul>@for (d of members; track d.id) { <li><button type="button" mat-button [routerLink]="['/devices', d.id]">{{ d.name }}</button>@if (canWrite) { <button mat-button (click)="removeDevice(d)" [disabled]="busy" [attr.aria-label]="('Remove device' | t) + ': ' + d.name">{{ 'Remove device' | t }}</button> }</li> }</ul>
+                @if (!members.length) { <p>{{ 'No devices in this group' | t }}</p> }
+            } @else { <p>{{ 'Select a group to manage its devices.' | t }}</p> }
+        </section>
+    </div>
+</div>

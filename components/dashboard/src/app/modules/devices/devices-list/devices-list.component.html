@@ -1,12 +1,47 @@
 <app-content-header title="Devices" [buttons]="buttons"></app-content-header>
 
 <div class="device-list__container">
+    <!-- Import file input (hidden) -->
+    <input
+        type="file"
+        #fileInput
+        accept=".json"
+        style="display: none"
+        (change)="onFileSelected($event)"
+    />
+
     <div class="device-list__filters">
+        <mat-form-field appearance="outline"><mat-label>{{ 'Group' | t }}</mat-label><mat-select [value]="activeGroupFilter" (selectionChange)="selectGroupFilter($event.value)"><mat-option [value]="null">{{ 'All groups' | t }}</mat-option>@for (group of deviceGroups; track group.id) { <mat-option [value]="group.id">{{ group.name }}</mat-option> }</mat-select></mat-form-field>
         <mat-form-field class="device-list__search" appearance="outline">
-            <mat-label>Search devices</mat-label>
-            <input matInput (keyup)="applyFilter($event)" placeholder="Filter by name or description" #searchInput>
+            <mat-label>{{ 'Search devices' | t }}</mat-label>
+            <input matInput (keyup)="applyFilter($event)" [placeholder]="'Filter by name or description' | t" #searchInput>
             <mat-icon matSuffix>search</mat-icon>
         </mat-form-field>
+
+        @if (availableTags.length) {
+            <mat-form-field class="device-list__tag-select" appearance="outline">
+                <mat-label>{{ 'Filter by tag' | t }}</mat-label>
+                <mat-select
+                    [value]="activeTagFilter"
+                    (selectionChange)="selectTagFilter($event.value)"
+                >
+                    <mat-option [value]="null">{{ 'All tags' | t }}</mat-option>
+                    @for (tag of availableTags; track tag) {
+                        <mat-option [value]="tag">{{ tag }}</mat-option>
+                    }
+                </mat-select>
+            </mat-form-field>
+        }
+
+        @if (activeStatusFilter) {
+            <mat-chip-set class="device-list__active-filter">
+                <mat-chip [removable]="true" (removed)="clearStatusFilter()">
+                    <mat-icon matChipAvatar>filter_list</mat-icon>
+                    {{ 'Status:' | t }} {{ statusFilterLabel | t }}
+                    <mat-icon matChipRemove>cancel</mat-icon>
+                </mat-chip>
+            </mat-chip-set>
+        }
 
         @if (activeTagFilter) {
             <mat-chip-set class="device-list__active-filter">
@@ -19,33 +54,53 @@
         }
     </div>
 
-    <table class="device-list__table" mat-table [dataSource]="dataSource">
+    @if (groupLoadError) { <p role="alert">{{ 'Groups could not be loaded. Group-filtered results are hidden.' | t }} <button mat-button (click)="reload()">{{ 'Retry' | t }}</button></p> }
+
+    @if (loading) {
+        <app-loading-state message="Loading devices…"></app-loading-state>
+    } @else if (loadError) {
+        <app-error-state
+            title="Couldn't load devices"
+            message="There was a problem fetching your devices."
+            [retry]="reload.bind(this)"
+        ></app-error-state>
+    } @else {
+    <table class="device-list__table" mat-table [dataSource]="dataSource" matSort>
         <!-- Name Column -->
         <ng-container matColumnDef="name">
             <th
                 class="device-list__table-header device-list__table-header-name"
                 mat-header-cell
+                mat-sort-header
                 *matHeaderCellDef
             >
-                Name
+                {{ 'Name' | t }}
             </th>
             <td
                 class="device-list__table-definition"
                 mat-cell
                 *matCellDef="let element"
             >
-                {{ element.name }}
+                <button
+                    type="button"
+                    mat-button
+                    [routerLink]="['/devices', element.id]"
+                    (click)="$event.stopPropagation()"
+                    (keydown.enter)="$event.stopPropagation()"
+                    (keydown.space)="$event.stopPropagation()"
+                >{{ element.name }}</button>
             </td>
         </ng-container>
 
-        <!-- Name Column -->
+        <!-- Description Column -->
         <ng-container matColumnDef="description">
             <th
                 class="device-list__table-header device-list__table-header-description"
                 mat-header-cell
+                mat-sort-header
                 *matHeaderCellDef
             >
-                Description
+                {{ 'Description' | t }}
             </th>
             <td
                 class="device-list__table-definition"
@@ -63,7 +118,7 @@
                 mat-header-cell
                 *matHeaderCellDef
             >
-                Tags
+                {{ 'Tags' | t }}
             </th>
             <td
                 class="device-list__table-definition"
@@ -98,9 +153,10 @@
             <th
                 class="device-list__table-header device-list__table-header-status"
                 mat-header-cell
+                mat-sort-header
                 *matHeaderCellDef
             >
-                Status
+                {{ 'Status' | t }}
             </th>
             <td
                 class="device-list__table-definition"
@@ -110,10 +166,10 @@
                 <span
                     class="status-badge"
                     [ngClass]="getStatusConfig(element.status).cssClass"
-                    [matTooltip]="getStatusConfig(element.status).tooltip"
+                    [matTooltip]="getStatusConfig(element.status).tooltip | t"
                 >
                     <mat-icon class="status-badge__icon">{{ getStatusConfig(element.status).icon }}</mat-icon>
-                    <span class="status-badge__label">{{ getStatusConfig(element.status).label }}</span>
+                    <span class="status-badge__label">{{ getStatusConfig(element.status).label | t }}</span>
                 </span>
             </td>
         </ng-container>
@@ -124,7 +180,7 @@
                 mat-header-cell
                 *matHeaderCellDef
             >
-                Actions
+                {{ 'Actions' | t }}
             </th>
             <td
                 class="device-list__table-definition"
@@ -132,45 +188,75 @@
                 *matCellDef="let element"
             >
                 <div class="device-list__table-definition-actions">
-                    <mat-icon
+                    <button
+                        mat-icon-button
                         class="device-list__table-definition-actions-duplicate"
-                        matTooltip="Duplicate"
+                        [matTooltip]="'Duplicate' | t"
+                        [attr.aria-label]="('Duplicate' | t) + ' ' + element.name"
                         (click)="$event.stopPropagation(); onDuplicate(element)"
-                        >content_copy</mat-icon
                     >
-                    <mat-icon
-                        class="device-list__table-definition-actions-edit"
-                        matTooltip="Edit"
-                        (click)="$event.stopPropagation()"
-                        >edit</mat-icon
+                        <mat-icon>content_copy</mat-icon>
+                    </button>
+                    <button
+                        mat-icon-button
+                        class="device-list__table-definition-actions-export"
+                        [matTooltip]="'Export' | t"
+                        [attr.aria-label]="('Export' | t) + ' ' + element.name"
+                        (click)="$event.stopPropagation(); onExport(element)"
                     >
-                    <mat-icon
-                        class="device-list__table-definition-actions-delete"
-                        matTooltip="Delete"
-                        (click)="$event.stopPropagation(); onDelete(element)"
-                        >delete</mat-icon
-                    >
+                        <mat-icon>download</mat-icon>
+                    </button>
+                    @if (canWrite) {
+                        <button
+                            mat-icon-button
+                            class="device-list__table-definition-actions-edit"
+                            [matTooltip]="'Edit' | t"
+                            [attr.aria-label]="('Edit' | t) + ' ' + element.name"
+                            (click)="$event.stopPropagation(); onEdit(element)"
+                        >
+                            <mat-icon>edit</mat-icon>
+                        </button>
+                        <button
+                            mat-icon-button
+                            class="device-list__table-definition-actions-delete"
+                            [matTooltip]="'Delete' | t"
+                            [attr.aria-label]="('Delete' | t) + ' ' + element.name"
+                            (click)="$event.stopPropagation(); onDelete(element)"
+                        >
+                            <mat-icon>delete</mat-icon>
+                        </button>
+                    }
                 </div>
             </td>
         </ng-container>
 
         <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-        <tr mat-row *matRowDef="let row; columns: displayedColumns" (click)="onRowClick(row)" class="device-list__clickable-row"></tr>
+        <tr
+            mat-row
+            *matRowDef="let row; columns: displayedColumns"
+            (click)="onRowClick(row)"
+            (keydown.enter)="onRowKeydown(row, $event)"
+            (keydown.space)="onRowKeydown(row, $event)"
+            tabindex="0"
+            role="button"
+            [attr.aria-label]="('View details for' | t) + ' ' + row.name"
+            class="device-list__clickable-row"
+        ></tr>
 
         <tr class="mat-row" *matNoDataRow>
             <td class="mat-cell device-list__empty" [attr.colspan]="displayedColumns.length">
                 @if (dataSource.filter) {
                     <div class="device-list__empty-content">
                         <mat-icon>search_off</mat-icon>
-                        <span>No devices match "{{ dataSource.filter }}"</span>
+                        <span>{{ 'No devices match your filters' | t }}</span>
                     </div>
                 } @else {
                     <div class="device-list__empty-content">
                         <mat-icon>devices</mat-icon>
-                        <span>No devices yet</span>
+                        <span>{{ 'No devices yet' | t }}</span>
                         <button mat-stroked-button color="primary" (click)="onAddClick()">
                             <mat-icon>add</mat-icon>
-                            Create your first device
+                            {{ 'Create your first device' | t }}
                         </button>
                     </div>
                 }
@@ -181,7 +267,8 @@
     <mat-paginator
         [pageSizeOptions]="[5, 10, 20]"
         showFirstLastButtons
-        aria-label="Select a page"
+        [attr.aria-label]="'Select a page' | t"
     >
     </mat-paginator>
+    }
 </div>

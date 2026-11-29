@@ -9,6 +9,7 @@ import (
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pagination"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/repo"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/resource"
@@ -17,11 +18,11 @@ import (
 const (
 	tableName          string = `public.widgets`
 	widgetDevicesTable string = `public.widget_devices`
-	tenantColumn       string = `user_id`
+	tenantColumn       string = `tenant_id`
 )
 
 var (
-	updatableTableColumns = []string{"name", "description", "user_id", "status", "schedule", "last_executed_at", "created_at", "updated_at"}
+	updatableTableColumns = []string{"name", "description", "tenant_id", "status", "code", "workspace", "schedule", "last_executed_at", "created_at", "updated_at"}
 	idTableColumns        = []string{"id"}
 	tableColumns          = append(idTableColumns, updatableTableColumns...)
 
@@ -42,6 +43,7 @@ type repository struct {
 	lister          repo.Lister
 	listerGlobal    repo.ListerGlobal
 	updater         repo.UpdaterGlobal
+	contentUpdater  repo.Updater
 	conv            EntityConverter
 }
 
@@ -54,6 +56,7 @@ func NewRepository(converter EntityConverter) *repository {
 		lister:          repo.NewListerWithEmbeddedTenant(tableName, tenantColumn, tableColumns),
 		listerGlobal:    repo.NewListerGlobal(resource.Widget, tableName, tableColumns),
 		updater:         repo.NewUpdaterGlobal(resource.Widget, tableName, []string{"last_executed_at"}, []string{"id"}),
+		contentUpdater:  repo.NewTenantScopedUpdater(tableName, []string{"name", "description", "status", "code", "workspace", "schedule", "updated_at"}, tenantColumn, []string{"id"}),
 		conv:            converter,
 	}
 }
@@ -72,6 +75,24 @@ func (r *repository) Create(ctx context.Context, item model.Widget) error {
 
 	logger.C(ctx).Debugf("Persisting Widget entity with id %s to db", item.ID)
 	return r.creator.Create(ctx, entity)
+}
+
+// Update persists mutable fields, including source, within the caller's tenant.
+func (r *repository) Update(ctx context.Context, item model.Widget) error {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return err
+	}
+	entity, err := r.conv.ToEntity(item)
+	if err != nil {
+		return err
+	}
+
+	now := time.Now()
+	entity.UpdatedAt = &now
+
+	logger.C(ctx).Debugf("Updating Widget entity with id %s in db", item.ID)
+	return r.contentUpdater.UpdateSingle(ctx, resource.Widget, tnt, entity)
 }
 
 // SetDeviceIDs sets the device associations for a widget (replaces existing)

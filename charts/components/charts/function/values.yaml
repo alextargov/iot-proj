@@ -1,0 +1,3 @@
+runtime:
+  # Development compatibility baseline. Production requires a vetted immutable image.
+  baseImage: node:22.16.0-bookworm-slim

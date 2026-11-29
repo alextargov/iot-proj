@@ -1,0 +1,35 @@
+{{- if .Values.global.production.enabled -}}
+{{- $secret := required "database production requires a pre-provisioned existingSecret" (coalesce .Values.postgresql.existingSecret .Values.existingSecret) -}}
+{{- if or .Values.postgresql.postgresqlPassword .Values.postgresqlPassword -}}
+{{- fail "database production forbids inline postgresql passwords; use existingSecret and empty both password values" -}}
+{{- end -}}
+{{- range $key := list "username" "password" "database" -}}
+{{- $value := required (printf "database secretKeys.%s is required" $key) (index $.Values.secretKeys $key) -}}
+{{- end -}}
+{{- if not .Values.persistence.enabled -}}
+{{- fail "database production requires persistence.enabled" -}}
+{{- end -}}
+{{- if or (not .Values.securityContext.enabled) (le (int .Values.securityContext.runAsUser) 0) .Values.containerSecurityContext.allowPrivilegeEscalation (not (has "ALL" .Values.containerSecurityContext.capabilities.drop)) -}}
+{{- fail "database production requires non-root securityContext, allowPrivilegeEscalation=false and drop ALL capabilities" -}}
+{{- end -}}
+{{- if or .Values.containerSecurityContext.privileged (and (hasKey .Values.containerSecurityContext "runAsUser") (le (int .Values.containerSecurityContext.runAsUser) 0)) (dig "capabilities" "add" (list) .Values.containerSecurityContext) (ne (dig "seccompProfile" "type" "" .Values.containerSecurityContext) "RuntimeDefault") -}}
+{{- fail "database production forbids privileged/root containers, added capabilities and non-default seccomp" -}}
+{{- end -}}
+{{- if .Values.volumePermissions.enabled -}}
+{{- fail "database production requires volumePermissions.enabled=false; provision PVC ownership through the storage driver" -}}
+{{- end -}}
+{{- if or (not .Values.startupProbe.enabled) (not .Values.livenessProbe.enabled) (not .Values.readinessProbe.enabled) -}}
+{{- fail "database production requires startup, liveness and readiness probes" -}}
+{{- end -}}
+{{- range $kind := list "requests" "limits" -}}
+{{- range $resource := list "cpu" "memory" -}}
+{{- $value := required (printf "database resources.%s.%s is required" $kind $resource) (index (default dict (index $.Values.resources $kind)) $resource) -}}
+{{- end -}}
+{{- end -}}
+{{- if or (not .Values.image.tag) (eq (.Values.image.tag | toString) "latest") (and (regexMatch "^[0-9]+[.]" (.Values.image.tag | toString)) (lt (int (regexFind "^[0-9]+" (.Values.image.tag | toString))) 15)) -}}
+{{- fail "database production requires an explicitly vetted supported PostgreSQL image.tag (15+); legacy PostgreSQL releases are not supported" -}}
+{{- end -}}
+{{- if .Values.replication.enabled -}}
+{{- fail "legacy database replication is not supported by the production profile; use a managed PostgreSQL service/operator" -}}
+{{- end -}}
+{{- end -}}

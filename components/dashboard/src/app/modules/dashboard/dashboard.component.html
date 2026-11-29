@@ -1,4 +1,4 @@
-<div class="dashboard">
+<div class="dashboard" [class.dashboard--kiosk]="isKiosk">
     <!-- Toolbar -->
     <div class="dashboard__toolbar">
         <div class="dashboard__toolbar-left">
@@ -8,18 +8,46 @@
                     <span class="dashboard__description">{{ currentLayout.description }}</span>
                 }
             } @else {
-                <h2 class="dashboard__title">Dashboard</h2>
+                <h2 class="dashboard__title">{{ 'Dashboard' | t }}</h2>
             }
         </div>
         <div class="dashboard__toolbar-right">
+            @if (saveState === 'saving') {
+                <span class="dashboard__save-status dashboard__save-status--saving">
+                    <mat-spinner diameter="16"></mat-spinner>
+                    {{ 'Saving…' | t }}
+                </span>
+            } @else if (saveState === 'saved') {
+                <span class="dashboard__save-status dashboard__save-status--saved">
+                    <mat-icon>check</mat-icon>
+                    {{ 'Saved' | t }}
+                </span>
+            } @else if (saveState === 'error') {
+                <span class="dashboard__save-status dashboard__save-status--error">
+                    <mat-icon>error_outline</mat-icon>
+                    {{ 'Save failed' | t }}
+                </span>
+            }
+
             <button mat-stroked-button (click)="openAddWidgetDialog()" [disabled]="!currentLayout">
                 <mat-icon>add</mat-icon>
-                Add Widget
+                {{ 'Add Widget' | t }}
             </button>
 
             <button mat-stroked-button (click)="onLockButtonClick()" [disabled]="!currentLayout">
                 <mat-icon>{{ isLocked ? 'lock' : 'lock_open' }}</mat-icon>
-                {{ isLocked ? 'Unlock' : 'Lock' }}
+                {{ (isLocked ? 'Unlock' : 'Lock') | t }}
+            </button>
+
+            <button
+                mat-stroked-button
+                (click)="toggleKiosk()"
+                [disabled]="!currentLayout"
+                [attr.aria-pressed]="isKiosk"
+                [matTooltip]="'Fullscreen / kiosk mode' | t"
+            >
+                <mat-icon>{{ isKiosk ? 'fullscreen_exit' : 'fullscreen' }}</mat-icon>
+                {{ (isKiosk ? 'Exit' : 'Kiosk') | t }}
             </button>
         </div>
     </div>
@@ -29,19 +57,25 @@
         @if (isLayoutsLoading) {
             <div class="dashboard__loading">
                 <mat-spinner diameter="40"></mat-spinner>
-                <span>Loading dashboard...</span>
+                <span>{{ 'Loading dashboard...' | t }}</span>
             </div>
+        } @else if (loadError) {
+            <app-error-state
+                title="Couldn't load dashboard"
+                message="Something went wrong while loading this dashboard. Please try again."
+                [retry]="reloadLayout.bind(this)"
+            ></app-error-state>
         } @else if (!currentLayout) {
             <div class="dashboard__empty">
                 <mat-icon>dashboard</mat-icon>
-                <h3>No Dashboard Selected</h3>
-                <p>Select a dashboard from the menu or create a new one</p>
+                <h3>{{ 'No Dashboard Selected' | t }}</h3>
+                <p>{{ 'Select a dashboard from the menu or create a new one' | t }}</p>
             </div>
         } @else if (dashboard.length === 0) {
             <div class="dashboard__empty">
                 <mat-icon>widgets</mat-icon>
-                <h3>No Widgets</h3>
-                <p>Click "Add Widget" to get started</p>
+                <h3>{{ 'No Widgets' | t }}</h3>
+                <p>{{ 'Click "Add Widget" to get started' | t }}</p>
             </div>
         } @else {
             <gridster [options]="options" class="dashboard__grid">
@@ -51,9 +85,17 @@
                             <div class="widget-header" [class.drag-handler]="!isLocked">
                                 <span class="widget-title">{{ item.widget?.title }}</span>
                                 @if (!isLocked) {
-                                    <button mat-icon-button class="widget-remove" (click)="removeWidget(item)">
-                                        <mat-icon>close</mat-icon>
-                                    </button>
+                                    <div class="widget-actions">
+                                        <button mat-icon-button class="widget-action" (click)="editWidget(item)" [matTooltip]="'Edit widget' | t" [attr.aria-label]="('Edit widget' | t) + ' ' + (item.widget?.title || '')">
+                                            <mat-icon>edit</mat-icon>
+                                        </button>
+                                        <button mat-icon-button class="widget-action" (click)="duplicateWidget(item)" [matTooltip]="'Duplicate widget' | t" [attr.aria-label]="('Duplicate widget' | t) + ' ' + (item.widget?.title || '')">
+                                            <mat-icon>content_copy</mat-icon>
+                                        </button>
+                                        <button mat-icon-button class="widget-remove" (click)="removeWidget(item)" [matTooltip]="'Remove widget' | t" [attr.aria-label]="('Remove widget' | t) + ' ' + (item.widget?.title || '')">
+                                            <mat-icon>close</mat-icon>
+                                        </button>
+                                    </div>
                                 }
                             </div>
                             <div class="widget-content">
@@ -66,6 +108,7 @@
                                             [maxValue]="item.widgetConfig?.maxValue ?? 100"
                                             [unit]="item.widgetConfig?.unit"
                                             [decimals]="item.widgetConfig?.decimals ?? 1"
+                                            [thresholds]="item.widgetConfig?.thresholds || []"
                                             [refreshInterval]="refreshInterval">
                                         </app-gauge-widget>
                                     }
@@ -74,6 +117,7 @@
                                             [deviceId]="item.widgetConfig?.deviceId"
                                             [metricNames]="item.widgetConfig?.metricNames"
                                             [timeRange]="item.widgetConfig?.timeRange || 'hour'"
+                                            [showLegend]="item.widgetConfig?.showLegend !== false"
                                             [refreshInterval]="refreshInterval">
                                         </app-line-chart-widget>
                                     }
@@ -108,7 +152,7 @@
                                     @default {
                                         <div class="widget-unknown">
                                             <mat-icon>help_outline</mat-icon>
-                                            <span>Unknown widget type</span>
+                                            <span>{{ 'Unknown widget type' | t }}</span>
                                         </div>
                                     }
                                 }

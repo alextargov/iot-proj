@@ -2,12 +2,12 @@ package device
 
 import (
 	"context"
-	"fmt"
-	"net/http"
 
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/apperrors"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/certmanager"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pagination"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/transaction"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/graphql"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
@@ -22,14 +22,20 @@ type DeviceConverter interface {
 
 type DeviceSvc interface {
 	ListAll(ctx context.Context) ([]*model.Device, error)
+	ListByTags(ctx context.Context, tags []string) ([]*model.Device, error)
+	ListAllTags(ctx context.Context) ([]string, error)
 	ListPage(ctx context.Context, pageSize int, cursor string) ([]*model.Device, *pagination.Page, int, error)
 	Create(ctx context.Context, device model.DeviceInput) (string, error)
+	Clone(ctx context.Context, id string) (string, error)
 	Update(ctx context.Context, id string, input model.UpdateDeviceInput) (*model.Device, error)
 	Exists(ctx context.Context, id string) (bool, error)
 	Delete(ctx context.Context, id string) error
 	GetByID(ctx context.Context, id string) (*model.Device, error)
 	SetCommunicationToken(ctx context.Context, id, token string) error
+	SendOperation(ctx context.Context, deviceID string, op model.OperationType) error
 	GetByToken(ctx context.Context, token string) (*model.Device, error)
+	GenerateDeviceCertificate(ctx context.Context, id string) (*certmanager.IssuedCertificate, error)
+	RevokeDeviceCertificate(ctx context.Context, id string) error
 }
 
 type HostSvc interface {
@@ -57,6 +63,13 @@ type Resolver struct {
 	deviceConverter DeviceConverter
 	hostConv        HostConv
 	dataModelConv   DataModelConv
+	statusPublisher StatusPublisher
+}
+
+// StatusPublisher publishes device status changes for real-time subscriptions.
+// It is optional; when nil, status changes are simply not broadcast.
+type StatusPublisher interface {
+	Publish(deviceID, status string)
 }
 
 func NewResolver(transact persistence.Transactioner, deviceSvc DeviceSvc, hostSvc HostSvc, dataModelSvc DataModelSvc, deviceConverter DeviceConverter, hostConv HostConv, dataModelConv DataModelConv) *Resolver {
@@ -71,6 +84,12 @@ func NewResolver(transact persistence.Transactioner, deviceSvc DeviceSvc, hostSv
 	}
 }
 
+// SetStatusPublisher wires an optional publisher for real-time device status
+// updates. Called during root resolver construction.
+func (r *Resolver) SetStatusPublisher(p StatusPublisher) {
+	r.statusPublisher = p
+}
+
 func (r *Resolver) Devices(ctx context.Context) ([]*graphql.Device, error) {
 	return transaction.WithReadOnlyTransaction(ctx, r.transact, func(ctx context.Context) ([]*graphql.Device, error) {
 		devices, err := r.deviceSvc.ListAll(ctx)
@@ -78,6 +97,22 @@ func (r *Resolver) Devices(ctx context.Context) ([]*graphql.Device, error) {
 			return nil, err
 		}
 		return r.deviceConverter.MultipleToGraphQL(devices), nil
+	})
+}
+
+func (r *Resolver) DevicesByTags(ctx context.Context, tags []string) ([]*graphql.Device, error) {
+	return transaction.WithReadOnlyTransaction(ctx, r.transact, func(ctx context.Context) ([]*graphql.Device, error) {
+		devices, err := r.deviceSvc.ListByTags(ctx, tags)
+		if err != nil {
+			return nil, err
+		}
+		return r.deviceConverter.MultipleToGraphQL(devices), nil
+	})
+}
+
+func (r *Resolver) DeviceTags(ctx context.Context) ([]string, error) {
+	return transaction.WithReadOnlyTransaction(ctx, r.transact, func(ctx context.Context) ([]string, error) {
+		return r.deviceSvc.ListAllTags(ctx)
 	})
 }
 
@@ -131,10 +166,6 @@ func (r *Resolver) Device(ctx context.Context, id string) (*graphql.Device, erro
 	})
 }
 
-func (r *Resolver) DeviceByIDAndAggregation(ctx context.Context, id string, aggregation graphql.AggregationType) (*graphql.Device, error) {
-	return nil, nil
-}
-
 func (r *Resolver) CreateDevice(ctx context.Context, input graphql.DeviceInput) (*graphql.Device, error) {
 	return transaction.WithTransactionResult(ctx, r.transact, func(ctx context.Context) (*graphql.Device, error) {
 		convertedIn := r.deviceConverter.InputFromGraphQL(input)
@@ -145,6 +176,22 @@ func (r *Resolver) CreateDevice(ctx context.Context, input graphql.DeviceInput) 
 		}
 
 		device, err := r.deviceSvc.GetByID(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+
+		return r.deviceConverter.ToGraphQL(device), nil
+	})
+}
+
+func (r *Resolver) CloneDevice(ctx context.Context, id string) (*graphql.Device, error) {
+	return transaction.WithTransactionResult(ctx, r.transact, func(ctx context.Context) (*graphql.Device, error) {
+		newID, err := r.deviceSvc.Clone(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+
+		device, err := r.deviceSvc.GetByID(ctx, newID)
 		if err != nil {
 			return nil, err
 		}
@@ -168,6 +215,9 @@ func (r *Resolver) UpdateDevice(ctx context.Context, id string, input graphql.Up
 
 func (r *Resolver) DeleteDevice(ctx context.Context, id string) (string, error) {
 	return transaction.WithTransactionResult(ctx, r.transact, func(ctx context.Context) (string, error) {
+		if _, err := r.deviceSvc.GetByID(ctx, id); err != nil {
+			return "", err
+		}
 		if err := r.hostSvc.DeleteByDeviceID(ctx, id); err != nil {
 			return "", err
 		}
@@ -194,51 +244,36 @@ func (r *Resolver) SetDeviceOperation(ctx context.Context, id string, op graphql
 		return nil, err
 	}
 
-	host, err := r.hostSvc.GetByDeviceID(ctx, id)
-	if err != nil {
-		if apperrors.IsNotFoundError(err) {
-			return nil, fmt.Errorf("device has no host configured")
-		}
+	if err := r.deviceSvc.SendOperation(ctx, id, model.OperationType(op)); err != nil {
+		r.publishStatus(ctx, id, string(model.DeviceStatusUnreachable))
 		return nil, err
 	}
-
-	var endpoint string
-	switch op {
-	case graphql.OperationTypeTurnOn:
-		if host.TurnOnEndpoint == nil || *host.TurnOnEndpoint == "" {
-			return nil, fmt.Errorf("device has no turn-on endpoint configured")
-		}
-		endpoint = host.Url + *host.TurnOnEndpoint
-	case graphql.OperationTypeTurnOff:
-		if host.TurnOffEndpoint == nil || *host.TurnOffEndpoint == "" {
-			return nil, fmt.Errorf("device has no turn-off endpoint configured")
-		}
-		endpoint = host.Url + *host.TurnOffEndpoint
-	default:
-		return nil, fmt.Errorf("unsupported operation type: %s", op)
-	}
-
-	// Use authenticated HTTP client with device credentials
-	httpClient := NewAuthenticatedHTTPClient()
-	resp, err := httpClient.DoRequest(ctx, http.MethodPost, endpoint, nil, device.Auth)
+	device, err = r.deviceSvc.GetByID(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("failed to call device endpoint: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("device returned error status: %d", resp.StatusCode)
+		return nil, err
 	}
 
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 
+	r.publishStatus(ctx, id, string(model.DeviceStatusACTIVE))
+
 	return r.deviceConverter.ToGraphQL(device), nil
 }
 
-func (r *Resolver) SetOperation(ctx context.Context, op graphql.OperationType, data interface{}) (bool, error) {
-	return false, nil
+// publishStatus broadcasts a device status change if a publisher is wired.
+func (r *Resolver) publishStatus(ctx context.Context, deviceID, status string) {
+	if r.statusPublisher != nil {
+		if scoped, ok := r.statusPublisher.(interface{ PublishForTenant(string, string, string) }); ok {
+			tnt, err := tenant.LoadFromContext(ctx)
+			if err == nil {
+				scoped.PublishForTenant(tnt, deviceID, status)
+			}
+			return
+		}
+		r.statusPublisher.Publish(deviceID, status)
+	}
 }
 
 func (r *Resolver) Host(ctx context.Context, obj *graphql.Device) (*graphql.Host, error) {
@@ -293,4 +328,33 @@ func (r *Resolver) DataModel(ctx context.Context, obj *graphql.Device) (*graphql
 	}
 
 	return r.dataModelConv.ToGraphQL(dataModel), nil
+}
+
+// GenerateDeviceCertificate issues a new mTLS client certificate for the device.
+func (r *Resolver) GenerateDeviceCertificate(ctx context.Context, deviceID string) (*graphql.DeviceCertificate, error) {
+	return transaction.WithTransactionResult(ctx, r.transact, func(ctx context.Context) (*graphql.DeviceCertificate, error) {
+		issued, err := r.deviceSvc.GenerateDeviceCertificate(ctx, deviceID)
+		if err != nil {
+			return nil, err
+		}
+
+		privateKey := issued.PrivateKeyPEM
+		return &graphql.DeviceCertificate{
+			Certificate:   issued.CertificatePEM,
+			PrivateKey:    &privateKey,
+			CaCertificate: issued.CACertificatePEM,
+			Serial:        issued.Serial,
+			ExpiresAt:     graphql.Timestamp(issued.ExpiresAt),
+		}, nil
+	})
+}
+
+// RevokeDeviceCertificate clears the stored certificate for the device.
+func (r *Resolver) RevokeDeviceCertificate(ctx context.Context, deviceID string) (bool, error) {
+	return transaction.WithTransactionResult(ctx, r.transact, func(ctx context.Context) (bool, error) {
+		if err := r.deviceSvc.RevokeDeviceCertificate(ctx, deviceID); err != nil {
+			return false, err
+		}
+		return true, nil
+	})
 }

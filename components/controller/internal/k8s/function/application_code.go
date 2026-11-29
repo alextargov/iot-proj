@@ -7,28 +7,52 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	apiv1 "k8s.io/api/core/v1"
 	kubeerrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sort"
 )
 
 type app struct {
 	k8sClient client.Client
+	// imagePrefix is prepended to the per-widget image tag, e.g.
+	// "alextargov/iot-". Workload tags are unique execution IDs.
+	imagePrefix string
+	runtime     RuntimeConfig
 }
 
-const BUILD_IMAGE = "gcr.io/kaniko-project/executor:latest"
+const BUILD_IMAGE = DefaultBuilderImage
 const CONFIGMAP_DOCKERFILE = "dockerfile-config"
 const CONFIGMAP_PACKAGE_JSON = "packagejson-config"
 const SECRET_DOCKER_AUTH = "docker-secret"
 
+// DefaultImagePrefix is used when no image prefix is configured.
+const DefaultImagePrefix = "alextargov/iot-"
+
 var log = ctrl.Log.WithName("application_code")
 
-func NewFunctionBuilder(k8sClient client.Client) *app {
-	return &app{
-		k8sClient: k8sClient,
+func NewFunctionBuilder(k8sClient client.Client, imagePrefix string, options ...func(*app)) *app {
+	if imagePrefix == "" {
+		imagePrefix = DefaultImagePrefix
 	}
+	builder := &app{
+		k8sClient:   k8sClient,
+		imagePrefix: imagePrefix,
+		runtime:     DefaultRuntimeConfig(),
+	}
+	for _, option := range options {
+		option(builder)
+	}
+	return builder
+}
+
+// executionImage returns a unique run-tagged image, never a shared latest tag.
+func (c *app) executionImage(application *opv1alpha1.Application) string {
+	return fmt.Sprintf("%s%s:%s", c.imagePrefix, application.Name, opv1alpha1.ExecutionKey(application))
 }
 
 // newOwnerReference creates an owner reference to the Application CR for garbage collection
@@ -36,172 +60,87 @@ func newOwnerReference(app *opv1alpha1.Application) metav1.OwnerReference {
 	return *metav1.NewControllerRef(app, opv1alpha1.GroupVersion.WithKind("Application"))
 }
 
-func (c *app) DeployCodeConfigmap(ctx context.Context, name, namespace, contents string) error {
-	cmData := make(map[string]string, 0)
-	cmData["server.js"] = contents
-
-	newConfigMap := &apiv1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-		},
-		Data: cmData,
-	}
-
-	cmMeta := types.NamespacedName{
-		Namespace: namespace,
-		Name:      name,
-	}
-
-	if err := c.k8sClient.Get(ctx, cmMeta, &apiv1.ConfigMap{}); err != nil {
-		log.Info(fmt.Sprintf("Creating configmap with name \"%s\"", name))
-		return c.k8sClient.Create(ctx, newConfigMap)
-	} else {
-		log.Info(fmt.Sprintf("Updating configmap with name \"%s\"", name))
-		return c.k8sClient.Update(ctx, newConfigMap)
-	}
-}
-
-// DeployCodeConfigmapWithOwner creates or updates the code configmap with an owner reference
 func (c *app) DeployCodeConfigmapWithOwner(ctx context.Context, application *opv1alpha1.Application, contents string) error {
 	cmData := make(map[string]string, 0)
 	cmData["server.js"] = contents
 
 	newConfigMap := &apiv1.ConfigMap{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:            application.Name,
+			Name:            opv1alpha1.CodeName(application),
 			Namespace:       application.Namespace,
+			Labels:          opv1alpha1.ExecutionLabels(application, "source"),
 			OwnerReferences: []metav1.OwnerReference{newOwnerReference(application)},
 		},
 		Data: cmData,
 	}
 
-	cmMeta := types.NamespacedName{
-		Namespace: application.Namespace,
-		Name:      application.Name,
+	_, err := controllerutil.CreateOrUpdate(ctx, c.k8sClient, newConfigMap, func() error {
+		newConfigMap.Data = cmData
+		newConfigMap.Labels = opv1alpha1.ExecutionLabels(application, "source")
+		return controllerutil.SetControllerReference(application, newConfigMap, c.k8sClient.Scheme())
+	})
+	if err != nil {
+		return err
 	}
-
-	if err := c.k8sClient.Get(ctx, cmMeta, &apiv1.ConfigMap{}); err != nil {
-		log.Info(fmt.Sprintf("Creating configmap with name \"%s\"", application.Name))
-		return c.k8sClient.Create(ctx, newConfigMap)
-	} else {
-		log.Info(fmt.Sprintf("Updating configmap with name \"%s\"", application.Name))
-		return c.k8sClient.Update(ctx, newConfigMap)
-	}
+	return c.pruneSources(ctx, application)
 }
 
-func (c *app) DeployImageBuilder(ctx context.Context, name, namespace string) error {
-	podName := fmt.Sprintf("%s-builder", name)
-	pod := &apiv1.Pod{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      podName,
-			Namespace: namespace,
-		},
-		Spec: apiv1.PodSpec{
-			Containers: []apiv1.Container{
-				{
-					Name:  podName,
-					Image: BUILD_IMAGE,
-					Args: []string{
-						"--dockerfile=/workspace/Dockerfile",
-						"--context=dir://workspace",
-						fmt.Sprintf("--destination=alextargov/iot-%s:latest", name),
-					},
-					VolumeMounts: []apiv1.VolumeMount{
-						{
-							Name:      "dockerfile-storage",
-							MountPath: "/workspace/Dockerfile",
-							SubPath:   "Dockerfile",
-							ReadOnly:  true,
-						},
-						{
-							Name:      "packagejson-storage",
-							MountPath: "/workspace/package.json",
-							SubPath:   "package.json",
-							ReadOnly:  true,
-						},
-						{
-							Name:      "docker-secret",
-							MountPath: "/kaniko/.docker/config.json",
-							SubPath:   "config.json",
-							ReadOnly:  true,
-						},
-						{
-							Name:      name,
-							MountPath: "/workspace/server.js",
-							SubPath:   "server.js",
-							ReadOnly:  true,
-						},
-					},
-					ImagePullPolicy: apiv1.PullIfNotPresent},
-			},
-			RestartPolicy: apiv1.RestartPolicyNever,
-			Volumes: []apiv1.Volume{
-				{
-					Name: "dockerfile-storage",
-					VolumeSource: apiv1.VolumeSource{
-						ConfigMap: &apiv1.ConfigMapVolumeSource{
-							LocalObjectReference: apiv1.LocalObjectReference{
-								Name: CONFIGMAP_DOCKERFILE,
-							},
-						},
-					},
-				},
-				{
-					Name: "packagejson-storage",
-					VolumeSource: apiv1.VolumeSource{
-						ConfigMap: &apiv1.ConfigMapVolumeSource{
-							LocalObjectReference: apiv1.LocalObjectReference{
-								Name: CONFIGMAP_PACKAGE_JSON,
-							},
-						},
-					},
-				},
-				{
-					Name: "docker-secret",
-					VolumeSource: apiv1.VolumeSource{
-						Secret: &apiv1.SecretVolumeSource{
-							SecretName: SECRET_DOCKER_AUTH,
-						},
-					},
-				},
-				{
-					Name: name,
-					VolumeSource: apiv1.VolumeSource{
-						ConfigMap: &apiv1.ConfigMapVolumeSource{
-							LocalObjectReference: apiv1.LocalObjectReference{
-								Name: name,
-							},
-						},
-					},
-				},
-			},
-		},
-		Status: apiv1.PodStatus{},
+// Prune independently of successful builder creation: quota/RBAC failures must
+// not leave an unbounded source ConfigMap for every explicit retry.
+func (c *app) pruneSources(ctx context.Context, application *opv1alpha1.Application) error {
+	items := &apiv1.ConfigMapList{}
+	if err := c.k8sClient.List(ctx, items, client.InNamespace(application.Namespace), client.MatchingLabels{opv1alpha1.WidgetLabel: application.Spec.WidgetID, opv1alpha1.TenantLabel: application.Spec.TenantID, opv1alpha1.ComponentLabel: "source"}); err != nil {
+		return err
 	}
-
-	log.Info(fmt.Sprintf("Creating image builder with name \"%s\"", podName))
-	return c.k8sClient.Create(ctx, pod)
+	sort.Slice(items.Items, func(i, j int) bool {
+		if items.Items[i].Name == opv1alpha1.CodeName(application) {
+			return false
+		}
+		if items.Items[j].Name == opv1alpha1.CodeName(application) {
+			return true
+		}
+		if items.Items[i].CreationTimestamp.Equal(&items.Items[j].CreationTimestamp) {
+			return items.Items[i].Name < items.Items[j].Name
+		}
+		return items.Items[i].CreationTimestamp.Before(&items.Items[j].CreationTimestamp)
+	})
+	for i := 0; i < len(items.Items)-5; i++ {
+		cm := &items.Items[i]
+		if !metav1.IsControlledBy(cm, application) {
+			continue
+		}
+		if err := c.k8sClient.Delete(ctx, cm); err != nil && !kubeerrors.IsNotFound(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeployImageBuilderWithOwner creates the image builder pod with an owner reference
 func (c *app) DeployImageBuilderWithOwner(ctx context.Context, application *opv1alpha1.Application) error {
-	podName := fmt.Sprintf("%s-builder", application.Name)
+	automountToken := false
+	podName := opv1alpha1.BuilderName(application)
 	pod := &apiv1.Pod{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            podName,
 			Namespace:       application.Namespace,
+			Labels:          opv1alpha1.ExecutionLabels(application, "builder"),
 			OwnerReferences: []metav1.OwnerReference{newOwnerReference(application)},
 		},
 		Spec: apiv1.PodSpec{
+			AutomountServiceAccountToken: &automountToken,
+			ActiveDeadlineSeconds:        ptr(BuilderDeadlineSeconds),
+			ImagePullSecrets:             []apiv1.LocalObjectReference{{Name: c.runtime.RegistrySecret}},
 			Containers: []apiv1.Container{
 				{
-					Name:  podName,
-					Image: BUILD_IMAGE,
+					Name:            "builder",
+					Image:           c.runtime.BuilderImage,
+					Resources:       *c.runtime.BuilderResources.DeepCopy(),
+					SecurityContext: c.runtime.BuilderSecurityContext.DeepCopy(),
 					Args: []string{
 						"--dockerfile=/workspace/Dockerfile",
 						"--context=dir://workspace",
-						fmt.Sprintf("--destination=alextargov/iot-%s:latest", application.Name),
+						fmt.Sprintf("--destination=%s", c.executionImage(application)),
 					},
 					VolumeMounts: []apiv1.VolumeMount{
 						{
@@ -257,7 +196,8 @@ func (c *app) DeployImageBuilderWithOwner(ctx context.Context, application *opv1
 					Name: "docker-secret",
 					VolumeSource: apiv1.VolumeSource{
 						Secret: &apiv1.SecretVolumeSource{
-							SecretName: SECRET_DOCKER_AUTH,
+							SecretName: c.runtime.RegistrySecret,
+							Items:      []apiv1.KeyToPath{{Key: c.runtime.RegistrySecretKey, Path: "config.json"}},
 						},
 					},
 				},
@@ -266,7 +206,7 @@ func (c *app) DeployImageBuilderWithOwner(ctx context.Context, application *opv1
 					VolumeSource: apiv1.VolumeSource{
 						ConfigMap: &apiv1.ConfigMapVolumeSource{
 							LocalObjectReference: apiv1.LocalObjectReference{
-								Name: application.Name,
+								Name: opv1alpha1.CodeName(application),
 							},
 						},
 					},
@@ -276,8 +216,58 @@ func (c *app) DeployImageBuilderWithOwner(ctx context.Context, application *opv1
 		Status: apiv1.PodStatus{},
 	}
 
-	log.Info(fmt.Sprintf("Creating image builder with name \"%s\"", podName))
-	return c.k8sClient.Create(ctx, pod)
+	existing := &apiv1.Pod{}
+	if err := c.k8sClient.Get(ctx, types.NamespacedName{Name: podName, Namespace: application.Namespace}, existing); err == nil {
+		if !metav1.IsControlledBy(existing, application) {
+			return fmt.Errorf("builder is owned by another application")
+		}
+		return nil // Already created for this run (including reconcile retries).
+	} else if !kubeerrors.IsNotFound(err) {
+		return err
+	}
+	if err := c.k8sClient.Create(ctx, pod); err != nil && !kubeerrors.IsAlreadyExists(err) {
+		return err
+	}
+	return c.pruneBuilders(ctx, application)
+}
+
+// Preserve recent build output, but avoid accumulating unbounded pod/source objects.
+func (c *app) pruneBuilders(ctx context.Context, application *opv1alpha1.Application) error {
+	pods := &apiv1.PodList{}
+	if err := c.k8sClient.List(ctx, pods, client.InNamespace(application.Namespace), client.MatchingLabels{opv1alpha1.WidgetLabel: application.Spec.WidgetID, opv1alpha1.ComponentLabel: "builder"}); err != nil {
+		return err
+	}
+	sort.Slice(pods.Items, func(i, j int) bool {
+		if pods.Items[i].Name == opv1alpha1.BuilderName(application) {
+			return false
+		}
+		if pods.Items[j].Name == opv1alpha1.BuilderName(application) {
+			return true
+		}
+		if pods.Items[i].CreationTimestamp.Equal(&pods.Items[j].CreationTimestamp) {
+			return pods.Items[i].Name < pods.Items[j].Name
+		}
+		return pods.Items[i].CreationTimestamp.Before(&pods.Items[j].CreationTimestamp)
+	})
+	for i := 0; i < len(pods.Items)-5; i++ {
+		p := &pods.Items[i]
+		if !metav1.IsControlledBy(p, application) || p.Labels[opv1alpha1.RunLabel] == opv1alpha1.ExecutionKey(application) {
+			continue
+		}
+		if err := c.k8sClient.Delete(ctx, p); err != nil && !kubeerrors.IsNotFound(err) {
+			return err
+		}
+		cm := &apiv1.ConfigMap{}
+		key := types.NamespacedName{Name: application.Name + "-code-" + p.Labels[opv1alpha1.RunLabel], Namespace: application.Namespace}
+		if err := c.k8sClient.Get(ctx, key, cm); err == nil && metav1.IsControlledBy(cm, application) {
+			if err := c.k8sClient.Delete(ctx, cm); err != nil && !kubeerrors.IsNotFound(err) {
+				return err
+			}
+		} else if err != nil && !kubeerrors.IsNotFound(err) {
+			return err
+		}
+	}
+	return nil
 }
 
 func (c *app) DeleteImageBuilder(ctx context.Context, name, namespace string) error {
@@ -301,50 +291,9 @@ func (c *app) DeleteImageBuilder(ctx context.Context, name, namespace string) er
 	return nil
 }
 
-func (c *app) PushFunctionDeployment(ctx context.Context, replicas int, name, namespace string) error {
-	replicaPtr := int32(replicas)
-	deployment := &appsv1.Deployment{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-		},
-		Spec: appsv1.DeploymentSpec{
-			Replicas: &replicaPtr,
-			Selector: &metav1.LabelSelector{
-				MatchLabels: map[string]string{
-					"app": name,
-				},
-			},
-			Template: apiv1.PodTemplateSpec{
-				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"app": name,
-					},
-				},
-				Spec: apiv1.PodSpec{
-					Containers: []apiv1.Container{
-						{
-							Name:  name,
-							Image: fmt.Sprintf("alextargov/iot-%s:latest", name),
-							Ports: []apiv1.ContainerPort{
-								{
-									Name:          "http",
-									Protocol:      apiv1.ProtocolTCP,
-									ContainerPort: 80,
-								},
-							},
-						},
-					},
-				},
-			},
-		},
-	}
-
-	return c.k8sClient.Create(ctx, deployment)
-}
-
 // PushFunctionDeploymentWithOwner creates the deployment with an owner reference
 func (c *app) PushFunctionDeploymentWithOwner(ctx context.Context, application *opv1alpha1.Application) error {
+	automountToken := false
 	replicaPtr := int32(application.Spec.ReplicasCount)
 	deployment := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
@@ -362,14 +311,29 @@ func (c *app) PushFunctionDeploymentWithOwner(ctx context.Context, application *
 			Template: apiv1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{
 					Labels: map[string]string{
-						"app": application.Name,
+						"app":                     application.Name,
+						opv1alpha1.RunLabel:       opv1alpha1.ExecutionKey(application),
+						opv1alpha1.WidgetLabel:    application.Spec.WidgetID,
+						opv1alpha1.TenantLabel:    application.Spec.TenantID,
+						opv1alpha1.ComponentLabel: "workload",
 					},
 				},
 				Spec: apiv1.PodSpec{
+					AutomountServiceAccountToken: &automountToken,
+					SecurityContext:              c.runtime.WorkloadPodSecurityContext.DeepCopy(),
+					ImagePullSecrets:             []apiv1.LocalObjectReference{{Name: c.runtime.RegistrySecret}},
+					Volumes:                      []apiv1.Volume{{Name: "tmp", VolumeSource: apiv1.VolumeSource{EmptyDir: &apiv1.EmptyDirVolumeSource{SizeLimit: ptr(resource.MustParse("128Mi"))}}}},
 					Containers: []apiv1.Container{
 						{
-							Name:  application.Name,
-							Image: fmt.Sprintf("alextargov/iot-%s:latest", application.Name),
+							Name:            application.Name,
+							Image:           c.executionImage(application),
+							ImagePullPolicy: apiv1.PullAlways,
+							Resources:       *c.runtime.WorkloadResources.DeepCopy(),
+							ReadinessProbe:  c.runtime.WorkloadReadinessProbe.DeepCopy(),
+							LivenessProbe:   c.runtime.WorkloadLivenessProbe.DeepCopy(),
+							StartupProbe:    c.runtime.WorkloadStartupProbe.DeepCopy(),
+							SecurityContext: c.runtime.WorkloadSecurityContext.DeepCopy(),
+							VolumeMounts:    []apiv1.VolumeMount{{Name: "tmp", MountPath: "/tmp"}},
 							Ports: []apiv1.ContainerPort{
 								{
 									Name:          "http",
@@ -384,32 +348,12 @@ func (c *app) PushFunctionDeploymentWithOwner(ctx context.Context, application *
 		},
 	}
 
-	return c.k8sClient.Create(ctx, deployment)
-}
-
-func (c *app) PushFunctionService(ctx context.Context, name, namespace string) error {
-	svc := &apiv1.Service{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      name,
-			Namespace: namespace,
-		},
-		Spec: apiv1.ServiceSpec{
-			Selector: map[string]string{
-				"app": name,
-			},
-			Ports: []apiv1.ServicePort{{
-				Name:     "http",
-				Protocol: apiv1.ProtocolTCP,
-				Port:     int32(3000),
-				TargetPort: intstr.IntOrString{
-					Type:   intstr.Int,
-					IntVal: int32(3000),
-				},
-			}},
-		},
-	}
-
-	return c.k8sClient.Create(ctx, svc)
+	desired := deployment.Spec.DeepCopy()
+	_, err := controllerutil.CreateOrUpdate(ctx, c.k8sClient, deployment, func() error {
+		deployment.Spec = *desired
+		return controllerutil.SetControllerReference(application, deployment, c.k8sClient.Scheme())
+	})
+	return err
 }
 
 // PushFunctionServiceWithOwner creates the service with an owner reference
@@ -436,7 +380,14 @@ func (c *app) PushFunctionServiceWithOwner(ctx context.Context, application *opv
 		},
 	}
 
-	return c.k8sClient.Create(ctx, svc)
+	desired := svc.Spec.DeepCopy()
+	_, err := controllerutil.CreateOrUpdate(ctx, c.k8sClient, svc, func() error {
+		// Keep server-assigned ClusterIP/ClusterIPs and networking defaults.
+		svc.Spec.Selector = desired.Selector
+		svc.Spec.Ports = desired.Ports
+		return controllerutil.SetControllerReference(application, svc, c.k8sClient.Scheme())
+	})
+	return err
 }
 
 func (c *app) DeleteFunctionResources(ctx context.Context, name, namespace string) error {
@@ -450,6 +401,24 @@ func (c *app) DeleteFunctionResources(ctx context.Context, name, namespace strin
 	svc := &apiv1.Service{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      name,
+			Namespace: namespace,
+		},
+	}
+
+	// The code configmap shares the application's name; the builder pod is
+	// "<name>-builder". Owner references GC these once the Application is gone,
+	// but delete them explicitly too so cleanup is immediate and also covers
+	// resources created before ownership was wired.
+	configMap := &apiv1.ConfigMap{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      name,
+			Namespace: namespace,
+		},
+	}
+
+	builderPod := &apiv1.Pod{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      fmt.Sprintf("%s-builder", name),
 			Namespace: namespace,
 		},
 	}
@@ -468,6 +437,22 @@ func (c *app) DeleteFunctionResources(ctx context.Context, name, namespace strin
 		}
 
 		log.Error(err, fmt.Sprintf("%s svc resource was not found on API server", name))
+	}
+
+	if err := c.k8sClient.Delete(ctx, configMap); err != nil {
+		if !kubeerrors.IsNotFound(err) {
+			return err
+		}
+
+		log.Error(err, fmt.Sprintf("%s configmap resource was not found on API server", name))
+	}
+
+	if err := c.k8sClient.Delete(ctx, builderPod); err != nil {
+		if !kubeerrors.IsNotFound(err) {
+			return err
+		}
+
+		log.Error(err, fmt.Sprintf("%s-builder pod resource was not found on API server", name))
 	}
 
 	return nil

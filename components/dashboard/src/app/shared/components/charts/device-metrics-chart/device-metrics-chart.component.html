@@ -3,18 +3,18 @@
         <mat-button-toggle-group
             [value]="selectedTimeRange"
             (change)="onTimeRangeChange($any($event).value)"
-            aria-label="Time range"
+            [attr.aria-label]="'Time range' | t"
         >
-            <mat-button-toggle value="hour">Last Hour</mat-button-toggle>
-            <mat-button-toggle value="day">Last 24h</mat-button-toggle>
-            <mat-button-toggle value="week">Last Week</mat-button-toggle>
+            <mat-button-toggle value="hour">{{ 'Last Hour' | t }}</mat-button-toggle>
+            <mat-button-toggle value="day">{{ 'Last 24h' | t }}</mat-button-toggle>
+            <mat-button-toggle value="week">{{ 'Last Week' | t }}</mat-button-toggle>
         </mat-button-toggle-group>
 
         @if (availableMetrics.length > 1) {
             <mat-form-field appearance="outline" class="device-metrics-chart__metric-select">
-                <mat-label>Metric</mat-label>
+                <mat-label>{{ 'Metric' | t }}</mat-label>
                 <mat-select [(value)]="selectedMetric" (selectionChange)="onMetricChange()">
-                    <mat-option value="">All Metrics</mat-option>
+                    <mat-option value="">{{ 'All Metrics' | t }}</mat-option>
                     @for (metric of availableMetrics; track metric) {
                         <mat-option [value]="metric">{{ metric }}</mat-option>
                     }
@@ -27,13 +27,13 @@
         @if (isLoading) {
             <div class="device-metrics-chart__loading">
                 <mat-spinner diameter="40"></mat-spinner>
-                <span>Loading metrics...</span>
+                <span>{{ 'Loading metrics...' | t }}</span>
             </div>
         } @else if (!hasData) {
             <div class="device-metrics-chart__empty">
                 <mat-icon>show_chart</mat-icon>
-                <span>No metrics data available</span>
-                <p>Metrics will appear here once the device starts sending data.</p>
+                <span>{{ 'No metrics data available' | t }}</span>
+                <p>{{ 'Metrics will appear here once the device starts sending data.' | t }}</p>
             </div>
         } @else {
             <canvas baseChart

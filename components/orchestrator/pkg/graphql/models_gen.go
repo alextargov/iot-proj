@@ -140,6 +140,30 @@ type AuthInput struct {
 	AccessStrategy       *string              `json:"accessStrategy,omitempty"`
 }
 
+type AutomationRule struct {
+	ID              string                `json:"id"`
+	Device          *Device               `json:"device"`
+	Name            string                `json:"name"`
+	Description     *string               `json:"description,omitempty"`
+	Enabled         bool                  `json:"enabled"`
+	CooldownSeconds int                   `json:"cooldownSeconds"`
+	Conditions      []*RuleConditionGroup `json:"conditions"`
+	Actions         []*RuleAction         `json:"actions"`
+	LastTriggeredAt *Timestamp            `json:"lastTriggeredAt,omitempty"`
+	CreatedAt       *Timestamp            `json:"createdAt,omitempty"`
+	UpdatedAt       *Timestamp            `json:"updatedAt,omitempty"`
+}
+
+type AutomationRulePage struct {
+	Data       []*AutomationRule `json:"data"`
+	PageInfo   *PageInfo         `json:"pageInfo"`
+	TotalCount int               `json:"totalCount"`
+}
+
+func (AutomationRulePage) IsPageable()                 {}
+func (this AutomationRulePage) GetPageInfo() *PageInfo { return this.PageInfo }
+func (this AutomationRulePage) GetTotalCount() int     { return this.TotalCount }
+
 type BasicCredentialData struct {
 	Username string `json:"username"`
 	Password string `json:"password"`
@@ -180,6 +204,27 @@ type CreateAlertRuleInput struct {
 	CooldownMinutes *int                      `json:"cooldownMinutes,omitempty"`
 	Conditions      []*AlertConditionInput    `json:"conditions"`
 	Notifications   []*AlertNotificationInput `json:"notifications"`
+}
+
+type CreateAutomationRuleInput struct {
+	DeviceID        string                `json:"deviceId"`
+	Name            string                `json:"name"`
+	Description     *string               `json:"description,omitempty"`
+	CooldownSeconds *int                  `json:"cooldownSeconds,omitempty"`
+	Conditions      []*RuleConditionInput `json:"conditions"`
+	Actions         []*RuleActionInput    `json:"actions"`
+}
+
+type CreateIntegrationInput struct {
+	Name      string          `json:"name"`
+	Type      IntegrationType `json:"type"`
+	Endpoint  string          `json:"endpoint"`
+	AuthToken *string         `json:"authToken,omitempty"`
+	Config    *string         `json:"config,omitempty"`
+}
+
+type CreateOrganizationInput struct {
+	Name string `json:"name"`
 }
 
 type CredentialDataInput struct {
@@ -263,6 +308,29 @@ type DataModelVersion struct {
 	CreatedBy         *string   `json:"createdBy,omitempty"`
 }
 
+type DeviceCertificate struct {
+	Certificate   string    `json:"certificate"`
+	PrivateKey    *string   `json:"privateKey,omitempty"`
+	CaCertificate string    `json:"caCertificate"`
+	Serial        string    `json:"serial"`
+	ExpiresAt     Timestamp `json:"expiresAt"`
+}
+
+type DeviceGroup struct {
+	ID          string   `json:"id"`
+	Name        string   `json:"name"`
+	Description *string  `json:"description,omitempty"`
+	ParentID    *string  `json:"parentId,omitempty"`
+	DeviceIds   []string `json:"deviceIds"`
+}
+
+type DeviceGroupInput struct {
+	Name        string  `json:"name"`
+	Description *string `json:"description,omitempty"`
+	// Omitted or null means a root group, including on update.
+	ParentID *string `json:"parentId,omitempty"`
+}
+
 type DeviceInput struct {
 	Name        string       `json:"name"`
 	Description *string      `json:"description,omitempty"`
@@ -300,6 +368,68 @@ func (DevicePage) IsPageable()                 {}
 func (this DevicePage) GetPageInfo() *PageInfo { return this.PageInfo }
 func (this DevicePage) GetTotalCount() int     { return this.TotalCount }
 
+type DeviceSimulator struct {
+	ID                 string           `json:"id"`
+	DeviceID           string           `json:"deviceId"`
+	Name               string           `json:"name"`
+	MetricName         string           `json:"metricName"`
+	Unit               *string          `json:"unit,omitempty"`
+	Pattern            SimulatorPattern `json:"pattern"`
+	MinValue           float64          `json:"minValue"`
+	MaxValue           float64          `json:"maxValue"`
+	IntervalSeconds    int              `json:"intervalSeconds"`
+	PeriodSeconds      int              `json:"periodSeconds"`
+	SimulateOperations bool             `json:"simulateOperations"`
+	State              SimulatorState   `json:"state"`
+	SampleCount        int              `json:"sampleCount"`
+	LastRunAt          *Timestamp       `json:"lastRunAt,omitempty"`
+	LastError          *string          `json:"lastError,omitempty"`
+	CreatedAt          Timestamp        `json:"createdAt"`
+	UpdatedAt          Timestamp        `json:"updatedAt"`
+}
+
+type DeviceSimulatorInput struct {
+	DeviceID           string           `json:"deviceId"`
+	Name               string           `json:"name"`
+	MetricName         string           `json:"metricName"`
+	Unit               *string          `json:"unit,omitempty"`
+	Pattern            SimulatorPattern `json:"pattern"`
+	MinValue           float64          `json:"minValue"`
+	MaxValue           float64          `json:"maxValue"`
+	IntervalSeconds    int              `json:"intervalSeconds"`
+	PeriodSeconds      int              `json:"periodSeconds"`
+	SimulateOperations bool             `json:"simulateOperations"`
+}
+
+type DeviceStatusEvent struct {
+	DeviceID string       `json:"deviceId"`
+	Status   DeviceStatus `json:"status"`
+}
+
+type DiscoveredDevice struct {
+	ID          string            `json:"id"`
+	Fingerprint string            `json:"fingerprint"`
+	Name        string            `json:"name"`
+	Protocol    DiscoveryProtocol `json:"protocol"`
+	Address     string            `json:"address"`
+	ServiceType string            `json:"serviceType"`
+	Location    *string           `json:"location,omitempty"`
+	Server      *string           `json:"server,omitempty"`
+	LastSeenAt  Timestamp         `json:"lastSeenAt"`
+	ExpiresAt   Timestamp         `json:"expiresAt"`
+}
+
+type DiscoveredDeviceInput struct {
+	Fingerprint string            `json:"fingerprint"`
+	Name        string            `json:"name"`
+	Protocol    DiscoveryProtocol `json:"protocol"`
+	Address     string            `json:"address"`
+	ServiceType string            `json:"serviceType"`
+	Location    *string           `json:"location,omitempty"`
+	Server      *string           `json:"server,omitempty"`
+	TTLSeconds  int               `json:"ttlSeconds"`
+}
+
 type Host struct {
 	ID              string  `json:"id"`
 	URL             string  `json:"url"`
@@ -311,6 +441,18 @@ type HostInput struct {
 	URL             string  `json:"url"`
 	TurnOnEndpoint  *string `json:"turnOnEndpoint,omitempty"`
 	TurnOffEndpoint *string `json:"turnOffEndpoint,omitempty"`
+}
+
+type Integration struct {
+	ID           string          `json:"id"`
+	Name         string          `json:"name"`
+	Type         IntegrationType `json:"type"`
+	Endpoint     string          `json:"endpoint"`
+	HasAuthToken bool            `json:"hasAuthToken"`
+	Config       *string         `json:"config,omitempty"`
+	Enabled      bool            `json:"enabled"`
+	CreatedAt    *Timestamp      `json:"createdAt,omitempty"`
+	UpdatedAt    *Timestamp      `json:"updatedAt,omitempty"`
 }
 
 type MetricFilterInput struct {
@@ -343,6 +485,22 @@ type OAuthCredentialDataInput struct {
 	URL          string `json:"url"`
 }
 
+type Organization struct {
+	ID          string                `json:"id"`
+	Name        string                `json:"name"`
+	OwnerUserID string                `json:"ownerUserId"`
+	Members     []*OrganizationMember `json:"members"`
+	CreatedAt   *Timestamp            `json:"createdAt,omitempty"`
+	UpdatedAt   *Timestamp            `json:"updatedAt,omitempty"`
+}
+
+type OrganizationMember struct {
+	ID       string `json:"id"`
+	UserID   string `json:"userId"`
+	Username string `json:"username"`
+	Role     Role   `json:"role"`
+}
+
 type PageInfo struct {
 	StartCursor string `json:"startCursor"`
 	EndCursor   string `json:"endCursor"`
@@ -350,6 +508,48 @@ type PageInfo struct {
 }
 
 type Query struct {
+}
+
+type RuleAction struct {
+	ID                 string         `json:"id"`
+	SeqOrder           int            `json:"seqOrder"`
+	Type               RuleActionType `json:"type"`
+	TargetDeviceID     *string        `json:"targetDeviceId,omitempty"`
+	Operation          *OperationType `json:"operation,omitempty"`
+	NotificationType   *string        `json:"notificationType,omitempty"`
+	NotificationConfig *string        `json:"notificationConfig,omitempty"`
+	IntegrationID      *string        `json:"integrationId,omitempty"`
+	DelaySeconds       int            `json:"delaySeconds"`
+}
+
+type RuleActionInput struct {
+	SeqOrder           int            `json:"seqOrder"`
+	Type               RuleActionType `json:"type"`
+	TargetDeviceID     *string        `json:"targetDeviceId,omitempty"`
+	Operation          *OperationType `json:"operation,omitempty"`
+	NotificationType   *string        `json:"notificationType,omitempty"`
+	NotificationConfig *string        `json:"notificationConfig,omitempty"`
+	IntegrationID      *string        `json:"integrationId,omitempty"`
+	DelaySeconds       *int           `json:"delaySeconds,omitempty"`
+}
+
+type RuleCondition struct {
+	ID         string                `json:"id"`
+	MetricName string                `json:"metricName"`
+	Operator   RuleConditionOperator `json:"operator"`
+	Threshold  float64               `json:"threshold"`
+}
+
+type RuleConditionGroup struct {
+	GroupID    int              `json:"groupId"`
+	Conditions []*RuleCondition `json:"conditions"`
+}
+
+type RuleConditionInput struct {
+	GroupID    int                   `json:"groupId"`
+	MetricName string                `json:"metricName"`
+	Operator   RuleConditionOperator `json:"operator"`
+	Threshold  float64               `json:"threshold"`
 }
 
 type Subscription struct {
@@ -367,6 +567,15 @@ type UpdateAlertRuleInput struct {
 	CooldownMinutes *int                      `json:"cooldownMinutes,omitempty"`
 	Conditions      []*AlertConditionInput    `json:"conditions,omitempty"`
 	Notifications   []*AlertNotificationInput `json:"notifications,omitempty"`
+}
+
+type UpdateAutomationRuleInput struct {
+	Name            *string               `json:"name,omitempty"`
+	Description     *string               `json:"description,omitempty"`
+	Enabled         *bool                 `json:"enabled,omitempty"`
+	CooldownSeconds *int                  `json:"cooldownSeconds,omitempty"`
+	Conditions      []*RuleConditionInput `json:"conditions,omitempty"`
+	Actions         []*RuleActionInput    `json:"actions,omitempty"`
 }
 
 type UpdateDashboardLayoutInput struct {
@@ -404,9 +613,18 @@ type UpdateDeviceInput struct {
 	Tags        []string      `json:"tags,omitempty"`
 }
 
+type UpdateIntegrationInput struct {
+	Name      *string `json:"name,omitempty"`
+	Endpoint  *string `json:"endpoint,omitempty"`
+	AuthToken *string `json:"authToken,omitempty"`
+	Config    *string `json:"config,omitempty"`
+	Enabled   *bool   `json:"enabled,omitempty"`
+}
+
 type User struct {
 	ID        string     `json:"id"`
 	Username  string     `json:"username"`
+	Role      Role       `json:"role"`
 	CreatedAt *Timestamp `json:"createdAt,omitempty"`
 	UpdatedAt *Timestamp `json:"updatedAt,omitempty"`
 }
@@ -424,6 +642,23 @@ type Widget struct {
 	LastExecutedAt *Timestamp   `json:"lastExecutedAt,omitempty"`
 	CreatedAt      *Timestamp   `json:"createdAt,omitempty"`
 	UpdatedAt      *Timestamp   `json:"updatedAt,omitempty"`
+}
+
+type WidgetExecution struct {
+	ID         string                 `json:"id"`
+	WidgetID   string                 `json:"widgetId"`
+	Status     WidgetExecutionStatus  `json:"status"`
+	Trigger    WidgetExecutionTrigger `json:"trigger"`
+	CreatedAt  Timestamp              `json:"createdAt"`
+	UpdatedAt  Timestamp              `json:"updatedAt"`
+	FinishedAt *Timestamp             `json:"finishedAt,omitempty"`
+	Message    string                 `json:"message"`
+}
+
+type WidgetExecutionPage struct {
+	Data       []*WidgetExecution `json:"data"`
+	TotalCount int                `json:"totalCount"`
+	PageInfo   *PageInfo          `json:"pageInfo"`
 }
 
 type WidgetInput struct {
@@ -452,6 +687,14 @@ type WidgetPositionInput struct {
 	GridY    int    `json:"gridY"`
 	GridCols int    `json:"gridCols"`
 	GridRows int    `json:"gridRows"`
+}
+
+// An explicitly selected personal or organization resource workspace.
+type Workspace struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Role       Role   `json:"role"`
+	IsPersonal bool   `json:"isPersonal"`
 }
 
 type AggregationType string
@@ -930,6 +1173,118 @@ func (e DeviceStatus) MarshalJSON() ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+type DiscoveryProtocol string
+
+const (
+	DiscoveryProtocolSsdp DiscoveryProtocol = "SSDP"
+)
+
+var AllDiscoveryProtocol = []DiscoveryProtocol{
+	DiscoveryProtocolSsdp,
+}
+
+func (e DiscoveryProtocol) IsValid() bool {
+	switch e {
+	case DiscoveryProtocolSsdp:
+		return true
+	}
+	return false
+}
+
+func (e DiscoveryProtocol) String() string {
+	return string(e)
+}
+
+func (e *DiscoveryProtocol) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = DiscoveryProtocol(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid DiscoveryProtocol", str)
+	}
+	return nil
+}
+
+func (e DiscoveryProtocol) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *DiscoveryProtocol) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e DiscoveryProtocol) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type IntegrationType string
+
+const (
+	IntegrationTypeWebhook       IntegrationType = "WEBHOOK"
+	IntegrationTypeIfttt         IntegrationType = "IFTTT"
+	IntegrationTypeHomeAssistant IntegrationType = "HOME_ASSISTANT"
+	IntegrationTypeGenericHTTP   IntegrationType = "GENERIC_HTTP"
+)
+
+var AllIntegrationType = []IntegrationType{
+	IntegrationTypeWebhook,
+	IntegrationTypeIfttt,
+	IntegrationTypeHomeAssistant,
+	IntegrationTypeGenericHTTP,
+}
+
+func (e IntegrationType) IsValid() bool {
+	switch e {
+	case IntegrationTypeWebhook, IntegrationTypeIfttt, IntegrationTypeHomeAssistant, IntegrationTypeGenericHTTP:
+		return true
+	}
+	return false
+}
+
+func (e IntegrationType) String() string {
+	return string(e)
+}
+
+func (e *IntegrationType) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = IntegrationType(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid IntegrationType", str)
+	}
+	return nil
+}
+
+func (e IntegrationType) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *IntegrationType) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e IntegrationType) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 type OperationType string
 
 const (
@@ -984,6 +1339,422 @@ func (e *OperationType) UnmarshalJSON(b []byte) error {
 }
 
 func (e OperationType) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type Role string
+
+const (
+	RoleAdmin    Role = "ADMIN"
+	RoleOperator Role = "OPERATOR"
+	RoleViewer   Role = "VIEWER"
+)
+
+var AllRole = []Role{
+	RoleAdmin,
+	RoleOperator,
+	RoleViewer,
+}
+
+func (e Role) IsValid() bool {
+	switch e {
+	case RoleAdmin, RoleOperator, RoleViewer:
+		return true
+	}
+	return false
+}
+
+func (e Role) String() string {
+	return string(e)
+}
+
+func (e *Role) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = Role(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid Role", str)
+	}
+	return nil
+}
+
+func (e Role) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *Role) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e Role) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type RuleActionType string
+
+const (
+	RuleActionTypeDeviceOperation RuleActionType = "DEVICE_OPERATION"
+	RuleActionTypeNotification    RuleActionType = "NOTIFICATION"
+	RuleActionTypeDelay           RuleActionType = "DELAY"
+	RuleActionTypeIntegration     RuleActionType = "INTEGRATION"
+)
+
+var AllRuleActionType = []RuleActionType{
+	RuleActionTypeDeviceOperation,
+	RuleActionTypeNotification,
+	RuleActionTypeDelay,
+	RuleActionTypeIntegration,
+}
+
+func (e RuleActionType) IsValid() bool {
+	switch e {
+	case RuleActionTypeDeviceOperation, RuleActionTypeNotification, RuleActionTypeDelay, RuleActionTypeIntegration:
+		return true
+	}
+	return false
+}
+
+func (e RuleActionType) String() string {
+	return string(e)
+}
+
+func (e *RuleActionType) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = RuleActionType(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid RuleActionType", str)
+	}
+	return nil
+}
+
+func (e RuleActionType) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *RuleActionType) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e RuleActionType) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type RuleConditionOperator string
+
+const (
+	RuleConditionOperatorGt  RuleConditionOperator = "GT"
+	RuleConditionOperatorLt  RuleConditionOperator = "LT"
+	RuleConditionOperatorEq  RuleConditionOperator = "EQ"
+	RuleConditionOperatorGte RuleConditionOperator = "GTE"
+	RuleConditionOperatorLte RuleConditionOperator = "LTE"
+	RuleConditionOperatorNe  RuleConditionOperator = "NE"
+)
+
+var AllRuleConditionOperator = []RuleConditionOperator{
+	RuleConditionOperatorGt,
+	RuleConditionOperatorLt,
+	RuleConditionOperatorEq,
+	RuleConditionOperatorGte,
+	RuleConditionOperatorLte,
+	RuleConditionOperatorNe,
+}
+
+func (e RuleConditionOperator) IsValid() bool {
+	switch e {
+	case RuleConditionOperatorGt, RuleConditionOperatorLt, RuleConditionOperatorEq, RuleConditionOperatorGte, RuleConditionOperatorLte, RuleConditionOperatorNe:
+		return true
+	}
+	return false
+}
+
+func (e RuleConditionOperator) String() string {
+	return string(e)
+}
+
+func (e *RuleConditionOperator) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = RuleConditionOperator(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid RuleConditionOperator", str)
+	}
+	return nil
+}
+
+func (e RuleConditionOperator) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *RuleConditionOperator) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e RuleConditionOperator) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SimulatorPattern string
+
+const (
+	SimulatorPatternConstant SimulatorPattern = "CONSTANT"
+	SimulatorPatternRandom   SimulatorPattern = "RANDOM"
+	SimulatorPatternSine     SimulatorPattern = "SINE"
+	SimulatorPatternStep     SimulatorPattern = "STEP"
+)
+
+var AllSimulatorPattern = []SimulatorPattern{
+	SimulatorPatternConstant,
+	SimulatorPatternRandom,
+	SimulatorPatternSine,
+	SimulatorPatternStep,
+}
+
+func (e SimulatorPattern) IsValid() bool {
+	switch e {
+	case SimulatorPatternConstant, SimulatorPatternRandom, SimulatorPatternSine, SimulatorPatternStep:
+		return true
+	}
+	return false
+}
+
+func (e SimulatorPattern) String() string {
+	return string(e)
+}
+
+func (e *SimulatorPattern) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SimulatorPattern(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SimulatorPattern", str)
+	}
+	return nil
+}
+
+func (e SimulatorPattern) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SimulatorPattern) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SimulatorPattern) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SimulatorState string
+
+const (
+	SimulatorStateRunning SimulatorState = "RUNNING"
+	SimulatorStatePaused  SimulatorState = "PAUSED"
+	SimulatorStateStopped SimulatorState = "STOPPED"
+)
+
+var AllSimulatorState = []SimulatorState{
+	SimulatorStateRunning,
+	SimulatorStatePaused,
+	SimulatorStateStopped,
+}
+
+func (e SimulatorState) IsValid() bool {
+	switch e {
+	case SimulatorStateRunning, SimulatorStatePaused, SimulatorStateStopped:
+		return true
+	}
+	return false
+}
+
+func (e SimulatorState) String() string {
+	return string(e)
+}
+
+func (e *SimulatorState) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SimulatorState(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SimulatorState", str)
+	}
+	return nil
+}
+
+func (e SimulatorState) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SimulatorState) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SimulatorState) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Deployment lifecycle, not successful completion of the long-running JavaScript program.
+type WidgetExecutionStatus string
+
+const (
+	WidgetExecutionStatusQueued     WidgetExecutionStatus = "QUEUED"
+	WidgetExecutionStatusBuilding   WidgetExecutionStatus = "BUILDING"
+	WidgetExecutionStatusDeploying  WidgetExecutionStatus = "DEPLOYING"
+	WidgetExecutionStatusReady      WidgetExecutionStatus = "READY"
+	WidgetExecutionStatusFailed     WidgetExecutionStatus = "FAILED"
+	WidgetExecutionStatusSuperseded WidgetExecutionStatus = "SUPERSEDED"
+)
+
+var AllWidgetExecutionStatus = []WidgetExecutionStatus{
+	WidgetExecutionStatusQueued,
+	WidgetExecutionStatusBuilding,
+	WidgetExecutionStatusDeploying,
+	WidgetExecutionStatusReady,
+	WidgetExecutionStatusFailed,
+	WidgetExecutionStatusSuperseded,
+}
+
+func (e WidgetExecutionStatus) IsValid() bool {
+	switch e {
+	case WidgetExecutionStatusQueued, WidgetExecutionStatusBuilding, WidgetExecutionStatusDeploying, WidgetExecutionStatusReady, WidgetExecutionStatusFailed, WidgetExecutionStatusSuperseded:
+		return true
+	}
+	return false
+}
+
+func (e WidgetExecutionStatus) String() string {
+	return string(e)
+}
+
+func (e *WidgetExecutionStatus) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = WidgetExecutionStatus(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid WidgetExecutionStatus", str)
+	}
+	return nil
+}
+
+func (e WidgetExecutionStatus) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *WidgetExecutionStatus) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e WidgetExecutionStatus) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type WidgetExecutionTrigger string
+
+const (
+	WidgetExecutionTriggerManual    WidgetExecutionTrigger = "MANUAL"
+	WidgetExecutionTriggerScheduled WidgetExecutionTrigger = "SCHEDULED"
+	WidgetExecutionTriggerUpdate    WidgetExecutionTrigger = "UPDATE"
+)
+
+var AllWidgetExecutionTrigger = []WidgetExecutionTrigger{
+	WidgetExecutionTriggerManual,
+	WidgetExecutionTriggerScheduled,
+	WidgetExecutionTriggerUpdate,
+}
+
+func (e WidgetExecutionTrigger) IsValid() bool {
+	switch e {
+	case WidgetExecutionTriggerManual, WidgetExecutionTriggerScheduled, WidgetExecutionTriggerUpdate:
+		return true
+	}
+	return false
+}
+
+func (e WidgetExecutionTrigger) String() string {
+	return string(e)
+}
+
+func (e *WidgetExecutionTrigger) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = WidgetExecutionTrigger(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid WidgetExecutionTrigger", str)
+	}
+	return nil
+}
+
+func (e WidgetExecutionTrigger) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *WidgetExecutionTrigger) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e WidgetExecutionTrigger) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

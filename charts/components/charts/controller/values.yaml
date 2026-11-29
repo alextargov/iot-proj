@@ -11,6 +11,83 @@ deployment:
     requests:
       cpu: 256m
       memory: 128Mi
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 65532
+    runAsGroup: 65532
+    fsGroup: 65532
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
+    capabilities:
+      drop: [ALL]
+  startupProbe:
+    httpGet: {path: /healthz, port: 8081}
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 30
+  readinessProbe:
+    httpGet: {path: /readyz, port: 8081}
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+  livenessProbe:
+    httpGet: {path: /healthz, port: 8081}
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+widget:
+  imagePrefix: alextargov/iot-widget-
+  workload:
+    resources:
+      requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 128Mi}
+      limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 1Gi}
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile: {type: RuntimeDefault}
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      capabilities: {drop: [ALL]}
+    # Generic JavaScript widgets are not necessarily HTTP servers.
+    readinessProbe:
+      exec: {command: [node, -e, "process.kill(1, 0)"]}
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 3
+    livenessProbe:
+      exec: {command: [node, -e, "process.kill(1, 0)"]}
+      periodSeconds: 10
+      timeoutSeconds: 2
+      failureThreshold: 3
+    startupProbe:
+      exec: {command: [node, -e, "process.kill(1, 0)"]}
+      periodSeconds: 5
+      timeoutSeconds: 2
+      failureThreshold: 30
+  builder:
+    # Archived upstream: development only. Production must select a maintained,
+    # compatible Kaniko fork pinned to a vetted release or digest.
+    image: gcr.io/kaniko-project/executor:v1.23.2
+    resources:
+      requests: {cpu: 250m, memory: 512Mi, ephemeral-storage: 1Gi}
+      limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 8Gi}
+    # Unpacking image layers and chown require root and a writable rootfs.
+    securityContext:
+      runAsUser: 0
+      runAsNonRoot: false
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: false
+      seccompProfile: {type: RuntimeDefault}
+      capabilities:
+        drop: [ALL]
+        add: [CHOWN, DAC_OVERRIDE, FOWNER, FSETID, SETGID, SETUID, SETFCAP]
 
 metrics:
   port: 3001

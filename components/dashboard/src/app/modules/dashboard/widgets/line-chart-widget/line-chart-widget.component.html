@@ -6,7 +6,12 @@
     } @else if (error) {
         <div class="error">
             <mat-icon>error</mat-icon>
-            <span>{{ error }}</span>
+            <span>{{ error | t }}</span>
+        </div>
+    } @else if (!hasData) {
+        <div class="no-data">
+            <mat-icon>show_chart</mat-icon>
+            <span>{{ 'No data for this period' | t }}</span>
         </div>
     } @else {
         <div class="chart-container">

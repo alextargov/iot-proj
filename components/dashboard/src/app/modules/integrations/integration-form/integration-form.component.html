@@ -1,0 +1,84 @@
+<div class="integration-form-container">
+    <h1>{{ (editingId ? 'Edit Integration' : 'Add Integration') | t }}</h1>
+
+    <form [formGroup]="form" (ngSubmit)="save()">
+        <mat-card>
+            <mat-card-content>
+                <mat-form-field appearance="outline" class="full">
+                    <mat-label>{{ 'Name' | t }}</mat-label>
+                    <input matInput formControlName="name" />
+                    <mat-error *ngIf="form.get('name')?.hasError('required')">
+                        {{ 'Name is required' | t }}
+                    </mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="full">
+                    <mat-label>{{ 'Type' | t }}</mat-label>
+                    <mat-select formControlName="type">
+                        <mat-option *ngFor="let type of types" [value]="type">{{ type | t }}</mat-option>
+                    </mat-select>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="full">
+                    <mat-label>{{ 'Endpoint URL' | t }}</mat-label>
+                    <input matInput formControlName="endpoint" placeholder="https://..." />
+                    <mat-error *ngIf="form.get('endpoint')?.hasError('required')">
+                        {{ 'Endpoint URL is required' | t }}
+                    </mat-error>
+                    <mat-error *ngIf="form.get('endpoint')?.hasError('url')">
+                        {{ 'Enter a valid http(s) URL' | t }}
+                    </mat-error>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="full">
+                    <mat-label>{{ 'Auth token (optional, sent as Bearer)' | t }}</mat-label>
+                    <input matInput formControlName="authToken" type="password" />
+                    <mat-hint *ngIf="editingId">{{ 'Leave blank to keep existing token' | t }}</mat-hint>
+                </mat-form-field>
+
+                <mat-form-field appearance="outline" class="full">
+                    <mat-label>{{ 'Config (JSON, optional)' | t }}</mat-label>
+                    <textarea matInput formControlName="config" rows="3"></textarea>
+                    <mat-error *ngIf="form.get('config')?.hasError('json')">
+                        {{ 'Config must be valid JSON' | t }}
+                    </mat-error>
+                </mat-form-field>
+
+                <mat-slide-toggle formControlName="enabled" *ngIf="editingId">
+                    {{ 'Enabled' | t }}
+                </mat-slide-toggle>
+
+                <div class="test-connection" *ngIf="editingId">
+                    <button
+                        mat-stroked-button
+                        type="button"
+                        (click)="testConnection()"
+                        [disabled]="testing"
+                    >
+                        <mat-icon>{{ testing ? 'hourglass_empty' : 'network_check' }}</mat-icon>
+                        {{ (testing ? 'Testing…' : 'Test connection') | t }}
+                    </button>
+                    <span
+                        *ngIf="testResult && !testing"
+                        class="test-connection__result"
+                        [class.test-connection__result--ok]="testResult === 'ok'"
+                        [class.test-connection__result--fail]="testResult === 'fail'"
+                    >
+                        <mat-icon>{{ testResult === 'ok' ? 'check_circle' : 'error' }}</mat-icon>
+                        {{ testResult === 'ok' ? 'Reachable' : 'Failed' }}
+                        <span class="test-connection__time" *ngIf="lastTestedAt">
+                            · {{ lastTestedAt | localizedDate: 'shortTime' }}
+                        </span>
+                    </span>
+                </div>
+            </mat-card-content>
+        </mat-card>
+
+        <div class="form-actions">
+            <button mat-button type="button" (click)="cancel()">{{ 'Cancel' | t }}</button>
+            <button mat-raised-button color="primary" type="submit" [disabled]="saving || form.invalid">
+                {{ (editingId ? 'Save' : 'Create') | t }}
+            </button>
+        </div>
+    </form>
+</div>

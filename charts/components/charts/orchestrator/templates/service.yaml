@@ -9,8 +9,10 @@ metadata:
 spec:
   selector:
     app: {{ .Chart.Name }}
+    release: {{ .Release.Name }}
   ports:
     - protocol: TCP
+      name: http
       port: {{ .Values.global.orchestrator.graphql.external.port }}
       targetPort: {{ .Values.global.orchestrator.graphql.external.port }}
   type: ClusterIP

@@ -1,26 +1,26 @@
 <div class="auth-form">
-  <h3>Communication Direction</h3>
+  <h3>{{ 'Communication direction' | t }}</h3>
 
   <div class="communication-options">
     <mat-checkbox [formControl]="$any(form.get('communicationToDevice'))" (click)="onEnableConnectionClick($event, 'toDevice')">
-      Server → Device (send commands to device)
+      {{ 'Server → Device (send commands to device)' | t }}
     </mat-checkbox>
 
     <mat-checkbox [formControl]="$any(form.get('communicationToServer'))" (click)="onEnableConnectionClick($event, 'toServer')">
-      Device → Server (device sends metrics)
+      {{ 'Device → Server (device sends metrics)' | t }}
     </mat-checkbox>
   </div>
 
   <!-- Server → Device Auth Configuration -->
   <div class="auth-section" *ngIf="form.get('communicationToDevice')?.value">
-    <h4>Device Authentication</h4>
-    <p class="hint">Configure how the server authenticates with the device</p>
+    <h4>{{ 'Device authentication' | t }}</h4>
+    <p class="hint">{{ 'Configure how the server authenticates with the device' | t }}</p>
 
     <mat-form-field appearance="outline" class="full-width">
-      <mat-label>Authorization Policy</mat-label>
+      <mat-label>{{ 'Authorization policy' | t }}</mat-label>
       <mat-select [(value)]="selectedAuthorizationPolicy">
         <mat-option *ngFor="let policy of authorizationPolicies" [value]="policy">
-          {{ policy }}
+          {{ policy | t }}
         </mat-option>
       </mat-select>
     </mat-form-field>
@@ -28,43 +28,71 @@
     <!-- Basic Auth -->
     <div class="credential-fields" *ngIf="selectedAuthorizationPolicy === authPolicy.Basic">
       <mat-form-field appearance="outline">
-        <mat-label>Username</mat-label>
+        <mat-label>{{ 'Username' | t }}</mat-label>
         <input matInput [formControl]="$any(form.get('authCredentialsBasicUsername'))">
       </mat-form-field>
       <mat-form-field appearance="outline">
-        <mat-label>Password</mat-label>
-        <input matInput type="password" [formControl]="$any(form.get('authCredentialsBasicPassword'))">
+        <mat-label>{{ 'Password' | t }}</mat-label>
+        <input
+          matInput
+          [type]="secretVisible.basicPassword ? 'text' : 'password'"
+          [formControl]="$any(form.get('authCredentialsBasicPassword'))"
+        >
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          (click)="secretVisible.basicPassword = !secretVisible.basicPassword"
+          [attr.aria-label]="(secretVisible.basicPassword ? 'Hide password' : 'Show password') | t"
+        >
+          <mat-icon>{{ secretVisible.basicPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
       </mat-form-field>
     </div>
 
     <!-- OAuth -->
     <div class="credential-fields" *ngIf="selectedAuthorizationPolicy === authPolicy.OAuth">
       <mat-form-field appearance="outline">
-        <mat-label>Client ID</mat-label>
+        <mat-label>{{ 'Client ID' | t }}</mat-label>
         <input matInput [formControl]="$any(form.get('authCredentialsOAuthClientID'))">
       </mat-form-field>
       <mat-form-field appearance="outline">
-        <mat-label>Client Secret</mat-label>
-        <input matInput type="password" [formControl]="$any(form.get('authCredentialsOAuthClientSecret'))">
+        <mat-label>{{ 'Client secret' | t }}</mat-label>
+        <input
+          matInput
+          [type]="secretVisible.oauthClientSecret ? 'text' : 'password'"
+          [formControl]="$any(form.get('authCredentialsOAuthClientSecret'))"
+        >
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          (click)="secretVisible.oauthClientSecret = !secretVisible.oauthClientSecret"
+          [attr.aria-label]="(secretVisible.oauthClientSecret ? 'Hide client secret' : 'Show client secret') | t"
+        >
+          <mat-icon>{{ secretVisible.oauthClientSecret ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
       </mat-form-field>
       <mat-form-field appearance="outline" class="full-width">
-        <mat-label>OAuth URL</mat-label>
-        <input matInput [formControl]="$any(form.get('authCredentialsOAuthURL'))">
+        <mat-label>{{ 'OAuth URL' | t }}</mat-label>
+        <input matInput type="url" placeholder="https://auth.example.com/token" [formControl]="$any(form.get('authCredentialsOAuthURL'))">
+        <mat-hint>{{ 'Token endpoint used to fetch an access token' | t }}</mat-hint>
       </mat-form-field>
     </div>
 
     <!-- Certificate OAuth -->
     <div class="credential-fields" *ngIf="selectedAuthorizationPolicy === authPolicy.Certificate">
       <mat-form-field appearance="outline">
-        <mat-label>Client ID</mat-label>
+        <mat-label>{{ 'Client ID' | t }}</mat-label>
         <input matInput [formControl]="$any(form.get('authCredentialsCertificateClientID'))">
       </mat-form-field>
       <mat-form-field appearance="outline">
-        <mat-label>Certificate URL</mat-label>
-        <input matInput [formControl]="$any(form.get('authCredentialsCertificateClientSecret'))">
+        <mat-label>{{ 'Certificate URL' | t }}</mat-label>
+        <input matInput type="url" placeholder="https://auth.example.com/token" [formControl]="$any(form.get('authCredentialsCertificateClientSecret'))">
+        <mat-hint>{{ 'Token endpoint the certificate authenticates against' | t }}</mat-hint>
       </mat-form-field>
       <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Certificate (PEM)</mat-label>
+        <mat-label>{{ 'Certificate (PEM)' | t }}</mat-label>
         <textarea matInput [formControl]="$any(form.get('authCredentialsCertificateClientCert'))" rows="4"></textarea>
       </mat-form-field>
     </div>
@@ -72,21 +100,34 @@
     <!-- Bearer Token -->
     <div class="credential-fields" *ngIf="selectedAuthorizationPolicy === authPolicy.Bearer">
       <mat-form-field appearance="outline" class="full-width">
-        <mat-label>Bearer Token</mat-label>
-        <input matInput [formControl]="$any(form.get('authCredentialsBearerToken'))">
+        <mat-label>{{ 'Bearer Token' | t }}</mat-label>
+        <input
+          matInput
+          [type]="secretVisible.bearerToken ? 'text' : 'password'"
+          [formControl]="$any(form.get('authCredentialsBearerToken'))"
+        >
+        <button
+          mat-icon-button
+          matSuffix
+          type="button"
+          (click)="secretVisible.bearerToken = !secretVisible.bearerToken"
+          [attr.aria-label]="(secretVisible.bearerToken ? 'Hide token' : 'Show token') | t"
+        >
+          <mat-icon>{{ secretVisible.bearerToken ? 'visibility_off' : 'visibility' }}</mat-icon>
+        </button>
       </mat-form-field>
     </div>
   </div>
 
   <!-- Device → Server Token -->
   <div class="auth-section" *ngIf="form.get('communicationToServer')?.value">
-    <h4>Device Communication Token</h4>
-    <p class="hint">Token will be generated after device creation</p>
+    <h4>{{ 'Device communication token' | t }}</h4>
+    <p class="hint">{{ 'Token will be generated after device creation' | t }}</p>
 
     <mat-form-field appearance="outline" class="full-width">
-      <mat-label>Generated Token</mat-label>
-      <input matInput #tokenInput readonly placeholder="Token will appear here after device creation">
-      <button mat-icon-button matSuffix (click)="copyToken()">
+      <mat-label>{{ 'Generated token' | t }}</mat-label>
+      <input matInput #tokenInput readonly [placeholder]="'Token will appear here after device creation' | t">
+      <button mat-icon-button matSuffix (click)="copyToken()" [matTooltip]="'Copy token' | t" [attr.aria-label]="'Copy token to clipboard' | t">
         <mat-icon>content_copy</mat-icon>
       </button>
     </mat-form-field>

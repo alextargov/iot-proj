@@ -1,7 +1,7 @@
-<app-content-header [title]="device?.name || 'Device Details'">
+<app-content-header [title]="device?.name || ('Device Details' | t)" [translateTitle]="false">
     <button mat-stroked-button (click)="goBack()">
         <mat-icon>arrow_back</mat-icon>
-        Back to Devices
+        {{ 'Back to Devices' | t }}
     </button>
 </app-content-header>
 
@@ -9,34 +9,34 @@
     @if (isLoading) {
         <div class="device-detail__loading">
             <mat-spinner diameter="48"></mat-spinner>
-            <span>Loading device...</span>
+            <span>{{ 'Loading device...' | t }}</span>
         </div>
     } @else if (device) {
         <div class="device-detail__content">
             <!-- Device Info Card -->
             <mat-card class="device-detail__info-card">
                 <mat-card-header>
-                    <mat-card-title>Device Information</mat-card-title>
+                    <mat-card-title>{{ 'Device Information' | t }}</mat-card-title>
                 </mat-card-header>
                 <mat-card-content>
                     <div class="device-detail__info-grid">
                         <div class="device-detail__info-item">
-                            <span class="device-detail__info-label">Name</span>
+                            <span class="device-detail__info-label">{{ 'Name' | t }}</span>
                             <span class="device-detail__info-value">{{ device.name }}</span>
                         </div>
                         <div class="device-detail__info-item">
-                            <span class="device-detail__info-label">Status</span>
+                            <span class="device-detail__info-label">{{ 'Status' | t }}</span>
                             <span
                                 class="device-detail__status"
                                 [ngClass]="getStatusConfig(device.status).cssClass"
                             >
                                 <mat-icon>{{ getStatusConfig(device.status).icon }}</mat-icon>
-                                {{ getStatusConfig(device.status).label }}
+                                {{ getStatusConfig(device.status).label | t }}
                             </span>
                         </div>
                         @if (device.description) {
                             <div class="device-detail__info-item device-detail__info-item--full">
-                                <span class="device-detail__info-label">Description</span>
+                                <span class="device-detail__info-label">{{ 'Description' | t }}</span>
                                 <span class="device-detail__info-value">{{ device.description }}</span>
                             </div>
                         }
@@ -48,7 +48,7 @@
                         }
                         @if (device.tags && device.tags.length > 0) {
                             <div class="device-detail__info-item">
-                                <span class="device-detail__info-label">Tags</span>
+                                <span class="device-detail__info-label">{{ 'Tags' | t }}</span>
                                 <div class="device-detail__tags">
                                     @for (tag of device.tags; track tag) {
                                         <mat-chip>{{ tag }}</mat-chip>
@@ -57,16 +57,106 @@
                             </div>
                         }
                         <div class="device-detail__info-item">
-                            <span class="device-detail__info-label">Created</span>
-                            <span class="device-detail__info-value">{{ device.createdAt | date: 'medium' }}</span>
+                            <span class="device-detail__info-label">{{ 'Created' | t }}</span>
+                            <span class="device-detail__info-value">{{ device.createdAt | localizedDate: 'medium' }}</span>
                         </div>
                         @if (device.updatedAt) {
                             <div class="device-detail__info-item">
-                                <span class="device-detail__info-label">Last Updated</span>
-                                <span class="device-detail__info-value">{{ device.updatedAt | date: 'medium' }}</span>
+                                <span class="device-detail__info-label">{{ 'Last Updated' | t }}</span>
+                                <span class="device-detail__info-value">{{ device.updatedAt | localizedDate: 'medium' }}</span>
                             </div>
                         }
                     </div>
+                </mat-card-content>
+            </mat-card>
+
+            <!-- Device Operations Card -->
+            @if (canSendOperations) {
+                <mat-card class="device-detail__ops-card">
+                    <mat-card-header>
+                        <mat-card-title>
+                            <mat-icon>bolt</mat-icon>
+                            {{ 'Operations' | t }}
+                        </mat-card-title>
+                    </mat-card-header>
+                    <mat-card-content>
+                        <p class="device-detail__ops-hint">
+                            {{ 'Send commands to the device using its configured authentication.' | t }}
+                        </p>
+                        <div class="device-detail__ops-actions">
+                            @if (device.host?.turnOnEndpoint) {
+                                <button mat-flat-button color="primary"
+                                        [disabled]="pendingOperation !== null"
+                                        (click)="sendOperation(operationType.TurnOn)">
+                                    <mat-icon>power_settings_new</mat-icon>
+                                    {{ (pendingOperation === operationType.TurnOn ? 'Turning on…' : 'Turn On') | t }}
+                                </button>
+                            }
+                            @if (device.host?.turnOffEndpoint) {
+                                <button mat-stroked-button
+                                        [disabled]="pendingOperation !== null"
+                                        (click)="sendOperation(operationType.TurnOff)">
+                                    <mat-icon>power_off</mat-icon>
+                                    {{ (pendingOperation === operationType.TurnOff ? 'Turning off…' : 'Turn Off') | t }}
+                                </button>
+                            }
+                        </div>
+                    </mat-card-content>
+                </mat-card>
+            }
+
+            <!-- Device Certificate Card -->
+            <mat-card class="device-detail__cert-card">
+                <mat-card-header>
+                    <mat-card-title>
+                        <mat-icon>verified_user</mat-icon>
+                        {{ 'Device Certificate (mTLS)' | t }}
+                    </mat-card-title>
+                </mat-card-header>
+                <mat-card-content>
+                    @if (device.hasCertificate) {
+                        <p>
+                            <strong>{{ 'Status:' | t }}</strong> {{ 'Active' | t }}<br />
+                            <strong>{{ 'Serial:' | t }}</strong> {{ device.certificateSerial }}<br />
+                            @if (device.certificateExpiresAt) {
+                                <strong>{{ 'Expires:' | t }}</strong> {{ device.certificateExpiresAt | localizedDate: 'medium' }}
+                            }
+                        </p>
+                    } @else {
+                        <p>{{ 'No certificate has been issued for this device.' | t }}</p>
+                    }
+
+                    @if (canManageCerts) {
+                        <div class="device-detail__cert-actions">
+                            <button mat-stroked-button color="primary"
+                                    [disabled]="isCertBusy"
+                                    (click)="generateCertificate()">
+                                <mat-icon>add_moderator</mat-icon>
+                                {{ (device.hasCertificate ? 'Rotate Certificate' : 'Generate Certificate') | t }}
+                            </button>
+                            @if (device.hasCertificate) {
+                                <button mat-stroked-button color="warn"
+                                        [disabled]="isCertBusy"
+                                        (click)="revokeCertificate()">
+                                    <mat-icon>gpp_bad</mat-icon>
+                                    {{ 'Revoke' | t }}
+                                </button>
+                            }
+                        </div>
+                    }
+
+                    @if (issuedCertificate) {
+                        <div class="device-detail__cert-issued">
+                            <p>
+                                <mat-icon>warning</mat-icon>
+                                {{ 'The private key is shown only once. Download and store it securely now.' | t }}
+                            </p>
+                            <button mat-flat-button color="primary" (click)="downloadCertificate()">
+                                <mat-icon>download</mat-icon>
+                                {{ 'Download certificate bundle' | t }}
+                            </button>
+                        </div>
+                    }
                 </mat-card-content>
             </mat-card>
 
@@ -75,7 +165,7 @@
                 <mat-card-header>
                     <mat-card-title>
                         <mat-icon>show_chart</mat-icon>
-                        Device Metrics
+                        {{ 'Device Metrics' | t }}
                     </mat-card-title>
                 </mat-card-header>
                 <mat-card-content>
@@ -86,11 +176,17 @@
                 </mat-card-content>
             </mat-card>
         </div>
+    } @else if (loadError) {
+        <app-error-state
+            title="Couldn't load device"
+            message="Something went wrong while loading this device. Please try again."
+            [retry]="loadDevice.bind(this)"
+        ></app-error-state>
     } @else {
         <div class="device-detail__not-found">
             <mat-icon>error_outline</mat-icon>
-            <span>Device not found</span>
-            <button mat-stroked-button (click)="goBack()">Go Back</button>
+            <span>{{ 'Device not found' | t }}</span>
+            <button mat-stroked-button (click)="goBack()">{{ 'Go Back' | t }}</button>
         </div>
     }
 </div>

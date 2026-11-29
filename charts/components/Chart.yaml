@@ -1,4 +1,17 @@
-apiVersion: v1
+apiVersion: v2
 description: IoT
 name: iot
 version: 0.1.0
+dependencies:
+  - name: controller
+    version: 0.1.0
+    repository: file://charts/controller
+  - name: dashboard
+    version: 0.1.0
+    repository: file://charts/dashboard
+  - name: function
+    version: 0.1.0
+    repository: file://charts/function
+  - name: orchestrator
+    version: 0.1.0
+    repository: file://charts/orchestrator

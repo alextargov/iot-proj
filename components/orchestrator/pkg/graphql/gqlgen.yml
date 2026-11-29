@@ -1,5 +1,6 @@
 # Where are all the schema files located? globs are supported eg  src/**/*.graphqls
-schema: schema.graphql
+schema:
+  - '*.graphql'
 
 # Where should the generated server code go?
 exec:
@@ -61,13 +62,27 @@ models:
     fields:
       host:
         resolver: true
+      auth:
+        resolver: true
   AlertRule:
+    fields:
+      device:
+        resolver: true
+  AutomationRule:
     fields:
       device:
         resolver: true
   DashboardWidget:
     fields:
       device:
+        resolver: true
+  AlertNotification:
+    fields:
+      config:
+        resolver: true
+  RuleAction:
+    fields:
+      notificationConfig:
         resolver: true
   JSON:
     model: "github.com/alextargov/iot-proj/components/orchestrator/pkg/graphql.JSON"
