@@ -35,6 +35,7 @@ spec:
 {{ toYaml . | indent 8 }}
 {{- end }}
     spec:
+      automountServiceAccountToken: false
       {{- if .Values.schedulerName }}
       schedulerName: "{{ .Values.schedulerName }}"
       {{- end }}
@@ -57,6 +58,8 @@ spec:
       {{- if .Values.securityContext.enabled }}
       securityContext:
         fsGroup: {{ .Values.securityContext.fsGroup }}
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
       {{- end }}
       {{- if .Values.serviceAccount.enabled }}
       serviceAccountName: {{ default (include "postgresql.fullname" . ) .Values.serviceAccount.name}}
@@ -78,6 +81,9 @@ spec:
               xargs chown -R {{ .Values.securityContext.runAsUser }}:{{ .Values.securityContext.fsGroup }}
         securityContext:
           runAsUser: {{ .Values.volumePermissions.securityContext.runAsUser }}
+          runAsNonRoot: false
+          allowPrivilegeEscalation: false
+          seccompProfile: {type: RuntimeDefault}
         volumeMounts:
         - name: data
           mountPath: {{ .Values.persistence.mountPath }}
@@ -92,6 +98,7 @@ spec:
         {{- if .Values.securityContext.enabled }}
         securityContext:
           runAsUser: {{ .Values.securityContext.runAsUser }}
+          {{- toYaml .Values.containerSecurityContext | nindent 10 }}
         {{- end }}
         env:
         - name: BITNAMI_DEBUG
@@ -114,7 +121,7 @@ spec:
           valueFrom:
             secretKeyRef:
               name: {{ template "postgresql.secretName" . }}
-              key: postgresql-replication-password
+              key: {{ .Values.secretKeys.replicationPassword }}
         {{- end }}
         - name: POSTGRES_CLUSTER_APP_NAME
           value: {{ .Values.replication.applicationName }}
@@ -130,7 +137,7 @@ spec:
           valueFrom:
             secretKeyRef:
               name: {{ template "postgresql.secretName" . }}
-              key: postgresql-orchestrator-password
+              key: {{ .Values.secretKeys.password }}
         {{- end }}
         ports:
         - name: postgresql
@@ -166,15 +173,15 @@ spec:
           failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
         {{- end }}
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         {{- if .Values.usePasswordFile }}
-        - name: postgresql-orchestrator-password
+        - name: postgresql-password
           mountPath: /opt/bitnami/postgresql/secrets/
         {{- end }}
-        {{- if .Values.persistence.enabled }}
         - name: data
           mountPath: {{ .Values.persistence.mountPath }}
           subPath: {{ .Values.persistence.subPath }}
-        {{ end }}
         {{- if or (.Files.Glob "files/conf.d/*.conf") .Values.postgresqlExtendedConf .Values.extendedConfConfigMap }}
         - name: postgresql-extended-config
           mountPath: /bitnami/postgresql/conf/conf.d/
@@ -187,10 +194,17 @@ spec:
         {{- toYaml .Values.slave.extraVolumeMounts | nindent 8 }}
         {{- end }}
       volumes:
+      - name: tmp
+        emptyDir: {sizeLimit: 64Mi}
       {{- if .Values.usePasswordFile }}
-      - name: postgresql-orchestrator-password
+      - name: postgresql-password
         secret:
           secretName: {{ template "postgresql.secretName" . }}
+          items:
+            - key: {{ .Values.secretKeys.password }}
+              path: postgresql-password
+            - key: {{ .Values.secretKeys.replicationPassword }}
+              path: postgresql-replication-password
       {{- end }}
       {{- if or (.Files.Glob "files/postgresql.conf") (.Files.Glob "files/pg_hba.conf") .Values.postgresqlConfiguration .Values.pgHbaConfiguration .Values.configurationConfigMap}}
       - name: postgresql-config

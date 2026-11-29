@@ -16,8 +16,6 @@ spec:
     {{- toYaml .Values.deployment.strategy | nindent 4 }}
   template:
     metadata:
-      annotations:
-        cluster-autoscaler.kubernetes.io/safe-to-evict: "true"
       labels:
         app: {{ .Chart.Name }}
         release: {{ .Release.Name }}
@@ -25,76 +23,124 @@ spec:
       nodeSelector:
         {{- toYaml .Values.deployment.nodeSelector | nindent 8 }}
       serviceAccountName: {{ template "fullname" . }}
+      imagePullSecrets:
+        - name: {{ required "global.registry.existingSecret is required" .Values.global.registry.existingSecret }}
+      securityContext:
+        {{- toYaml .Values.deployment.podSecurityContext | nindent 8 }}
+      terminationGracePeriodSeconds: 45
       containers:
         - name: {{ .Chart.Name }}
-          image: {{ $.Values.deployment.image.name}}:{{ $.Values.deployment.image.version }}
+          image: {{ include "iot.image" .Values.deployment.image | quote }}
           imagePullPolicy: {{ .Values.deployment.image.pullPolicy }}
           ports:
             - name: http
               containerPort: {{ .Values.global.orchestrator.graphql.external.port }}
               protocol: TCP
+          securityContext:
+            {{- toYaml .Values.deployment.securityContext | nindent 12 }}
           resources:
             {{- toYaml .Values.deployment.resources | nindent 12 }}
           env:
+            - name: APP_PRODUCTION
+              value: {{ .Values.global.production.enabled | quote }}
             - name: APP_ADDRESS
               value: "0.0.0.0:{{ .Values.global.orchestrator.graphql.external.port }}"
             - name: APP_SHUTDOWN_TIMEOUT
               value: "30s"
             - name: APP_DEFAULT_API
-              value: "{{ .Values.global.orchestrator.defaultEndpoint }}"
+              value: {{ .Values.global.orchestrator.defaultEndpoint | quote }}
             - name: APP_API_ENDPOINT
-              value: "{{ .Values.global.orchestrator.apiEndpoint }}"
+              value: {{ .Values.global.orchestrator.apiEndpoint | quote }}
             - name: APP_JWKS_ENDPOINT
-              value: "{{ .Values.global.orchestrator.authentication.jwksEndpoint }}"
+              value: {{ .Values.global.orchestrator.authentication.jwksEndpoint | quote }}
             - name: APP_ALLOW_JWT_SIGNING_NONE
-              value: "{{ .Values.global.orchestrator.authentication.allowJWTSigningNone }}"
-            - name: APP_DB_USER
+              value: {{ .Values.global.orchestrator.authentication.allowJWTSigningNone | quote }}
+            - name: APP_ALLOWED_ORIGINS
+              value: {{ join "," .Values.global.orchestrator.authentication.allowedOrigins | quote }}
+            - name: APP_AUTH_SECRET
               valueFrom:
                 secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-orchestrator-username
-            - name: APP_DB_PASSWORD
+                  name: {{ required "global.auth.existingSecret is required" .Values.global.auth.existingSecret }}
+                  key: {{ required "global.auth.secretKey is required" .Values.global.auth.secretKey }}
+            - name: APP_AUTH_ISS
+              value: {{ .Values.global.auth.issuer | quote }}
+            - name: APP_AUTH_EXP
+              value: {{ .Values.global.auth.expirationHours | quote }}
+            {{- $root := . }}
+            {{- range $env, $key := dict "APP_DB_USER" "username" "APP_DB_PASSWORD" "password" "APP_DB_HOST" "host" "APP_DB_PORT" "port" "APP_DB_NAME" "database" "APP_DB_SSL" "sslMode" }}
+            - name: {{ $env }}
               valueFrom:
                 secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-orchestrator-password
-            - name: APP_DB_HOST
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-serviceName
-            - name: APP_DB_PORT
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-servicePort
-            - name: APP_DB_NAME
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-orchestrator-db-name
-            - name: APP_DB_SSL
-              valueFrom:
-                secretKeyRef:
-                  name: iot-postgresql
-                  key: postgresql-sslMode
+                  name: {{ required "global.database.existingSecret must be pre-provisioned" $root.Values.global.database.existingSecret }}
+                  key: {{ required (printf "global.database.secretKeys.%s is required" $key) (index $root.Values.global.database.secretKeys $key) }}
+            {{- end }}
+            {{- if .Values.global.database.tls.existingSecret }}
+            - name: APP_DB_SSL_ROOT_CERT
+              value: /var/run/database-ca/ca.crt
+            {{- end }}
             - name: APP_DB_MAX_OPEN_CONNECTIONS
-              value: "{{.Values.deployment.dbPool.maxOpenConnections}}"
+              value: {{ .Values.deployment.dbPool.maxOpenConnections | quote }}
             - name: APP_DB_MAX_IDLE_CONNECTIONS
-              value: "{{.Values.deployment.dbPool.maxIdleConnections}}"
+              value: {{ .Values.deployment.dbPool.maxIdleConnections | quote }}
             - name: APP_APPLICATIONS_NAMESPACE
-              value: {{ .Release.Namespace }}
+              value: {{ .Release.Namespace | quote }}
+            - name: APP_DEVICE_CERT_VALIDITY_DAYS
+              value: {{ .Values.global.deviceCA.validityDays | quote }}
+            {{- if .Values.global.deviceCA.existingSecret }}
+            - name: APP_DEVICE_CA_CERT
+              value: /var/run/device-ca/ca.crt
+            - name: APP_DEVICE_CA_KEY
+              value: /var/run/device-ca/ca.key
+            {{- end }}
+          startupProbe:
+            {{- toYaml .Values.deployment.startupProbe | nindent 12 }}
           livenessProbe:
             httpGet:
-              port: {{ .Values.global.orchestrator.graphql.external.port }}
-              path: "/healthz"
+              port: http
+              path: /healthz
             initialDelaySeconds: {{ .Values.global.livenessProbe.initialDelaySeconds }}
             timeoutSeconds: {{ .Values.global.livenessProbe.timeoutSeconds }}
-            periodSeconds: {{.Values.global.livenessProbe.periodSeconds }}
+            periodSeconds: {{ .Values.global.livenessProbe.periodSeconds }}
           readinessProbe:
             httpGet:
-              port: {{ .Values.global.orchestrator.graphql.external.port }}
-              path: "/readyz"
-            initialDelaySeconds: {{ $.Values.global.readinessProbe.initialDelaySeconds }}
-            timeoutSeconds: {{ $.Values.global.readinessProbe.timeoutSeconds }}
-            periodSeconds: {{ $.Values.global.readinessProbe.periodSeconds }}
+              port: http
+              path: /readyz
+            initialDelaySeconds: {{ .Values.global.readinessProbe.initialDelaySeconds }}
+            timeoutSeconds: {{ .Values.global.readinessProbe.timeoutSeconds }}
+            periodSeconds: {{ .Values.global.readinessProbe.periodSeconds }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            {{- if .Values.global.database.tls.existingSecret }}
+            - name: database-ca
+              mountPath: /var/run/database-ca
+              readOnly: true
+            {{- end }}
+            {{- if .Values.global.deviceCA.existingSecret }}
+            - name: device-ca
+              mountPath: /var/run/device-ca
+              readOnly: true
+            {{- end }}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 64Mi}
+        {{- if .Values.global.database.tls.existingSecret }}
+        - name: database-ca
+          secret:
+            secretName: {{ .Values.global.database.tls.existingSecret }}
+            defaultMode: 0444
+            items:
+              - key: {{ required "global.database.tls.caKey is required" .Values.global.database.tls.caKey }}
+                path: ca.crt
+        {{- end }}
+        {{- if .Values.global.deviceCA.existingSecret }}
+        - name: device-ca
+          secret:
+            secretName: {{ .Values.global.deviceCA.existingSecret }}
+            defaultMode: 0440
+            items:
+              - key: {{ required "global.deviceCA.certificateKey is required" .Values.global.deviceCA.certificateKey }}
+                path: ca.crt
+              - key: {{ required "global.deviceCA.privateKeyKey is required" .Values.global.deviceCA.privateKeyKey }}
+                path: ca.key
+        {{- end }}

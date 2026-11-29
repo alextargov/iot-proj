@@ -39,6 +39,7 @@ spec:
 {{ toYaml . | indent 8 }}
 {{- end }}
     spec:
+      automountServiceAccountToken: false
       {{- if .Values.schedulerName }}
       schedulerName: "{{ .Values.schedulerName }}"
       {{- end }}
@@ -61,6 +62,8 @@ spec:
       {{- if .Values.securityContext.enabled }}
       securityContext:
         fsGroup: {{ .Values.securityContext.fsGroup }}
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
       {{- end }}
       {{- if .Values.serviceAccount.enabled }}
       serviceAccountName: {{ default (include "postgresql.fullname" . ) .Values.serviceAccount.name }}
@@ -82,6 +85,9 @@ spec:
               xargs chown -R {{ .Values.securityContext.runAsUser }}:{{ .Values.securityContext.fsGroup }}
         securityContext:
           runAsUser: {{ .Values.volumePermissions.securityContext.runAsUser }}
+          runAsNonRoot: false
+          allowPrivilegeEscalation: false
+          seccompProfile: {type: RuntimeDefault}
         volumeMounts:
         - name: data
           mountPath: {{ .Values.persistence.mountPath }}
@@ -96,6 +102,7 @@ spec:
         {{- if .Values.securityContext.enabled }}
         securityContext:
           runAsUser: {{ .Values.securityContext.runAsUser }}
+          {{- toYaml .Values.containerSecurityContext | nindent 10 }}
         {{- end }}
         env:
         - name: BITNAMI_DEBUG
@@ -127,7 +134,7 @@ spec:
           valueFrom:
             secretKeyRef:
               name: {{ template "postgresql.secretName" . }}
-              key: postgresql-replication-password
+              key: {{ .Values.secretKeys.replicationPassword }}
         {{- end }}
         {{- if not (eq .Values.replication.synchronousCommit "off")}}
         - name: POSTGRES_SYNCHRONOUS_COMMIT_MODE
@@ -139,7 +146,14 @@ spec:
           value: {{ .Values.replication.applicationName }}
         {{- end }}
         - name: POSTGRES_USER
+          {{- if or .Values.existingSecret .Values.postgresql.existingSecret }}
+          valueFrom:
+            secretKeyRef:
+              name: {{ template "postgresql.secretName" . }}
+              key: {{ .Values.secretKeys.username }}
+          {{- else }}
           value: {{ include "postgresql.username" . | quote }}
+          {{- end }}
         {{- if .Values.usePasswordFile }}
         - name: POSTGRES_PASSWORD_FILE
           value: "/opt/bitnami/postgresql/secrets/postgresql-password"
@@ -148,9 +162,15 @@ spec:
           valueFrom:
             secretKeyRef:
               name: {{ template "postgresql.secretName" . }}
-              key: postgresql-orchestrator-password
+              key: {{ .Values.secretKeys.password }}
         {{- end }}
-        {{- if (include "postgresql.database" .) }}
+        {{- if or .Values.existingSecret .Values.postgresql.existingSecret }}
+        - name: POSTGRES_DB
+          valueFrom:
+            secretKeyRef:
+              name: {{ template "postgresql.secretName" . }}
+              key: {{ .Values.secretKeys.database }}
+        {{- else if (include "postgresql.database" .) }}
         - name: POSTGRES_DB
           value: {{ (include "postgresql.database" .) | quote }}
         {{- end }}
@@ -160,6 +180,14 @@ spec:
         ports:
         - name: postgresql
           containerPort: {{ template "postgresql.port" . }}
+        {{- if .Values.startupProbe.enabled }}
+        startupProbe:
+          exec:
+            command: [sh, -c, 'exec pg_isready -h 127.0.0.1 -p {{ template "postgresql.port" . }} -U postgres']
+          periodSeconds: {{ .Values.startupProbe.periodSeconds }}
+          timeoutSeconds: {{ .Values.startupProbe.timeoutSeconds }}
+          failureThreshold: {{ .Values.startupProbe.failureThreshold }}
+        {{- end }}
         {{- if .Values.livenessProbe.enabled }}
         livenessProbe:
           exec:
@@ -191,6 +219,8 @@ spec:
           failureThreshold: {{ .Values.readinessProbe.failureThreshold }}
         {{- end }}
         volumeMounts:
+        - name: tmp
+          mountPath: /tmp
         {{- if or (.Files.Glob "files/docker-entrypoint-initdb.d/*.{sh,sql,sql.gz}") .Values.initdbScriptsConfigMap .Values.initdbScripts }}
         - name: custom-init-scripts
           mountPath: /docker-entrypoint-initdb.d/
@@ -207,11 +237,9 @@ spec:
         - name: postgresql-password
           mountPath: /opt/bitnami/postgresql/secrets/
         {{- end }}
-        {{- if .Values.persistence.enabled }}
         - name: data
           mountPath: {{ .Values.persistence.mountPath }}
           subPath: {{ .Values.persistence.subPath }}
-        {{- end }}
         {{- if or (.Files.Glob "files/postgresql.conf") (.Files.Glob "files/pg_hba.conf") .Values.postgresqlConfiguration .Values.pgHbaConfiguration .Values.configurationConfigMap }}
         - name: postgresql-config
           mountPath: /bitnami/postgresql/conf
@@ -239,7 +267,7 @@ spec:
           valueFrom:
             secretKeyRef:
               name: {{ template "postgresql.secretName" . }}
-              key: postgresql-orchestrator-password
+              key: {{ .Values.secretKeys.password }}
         {{- end }}
         - name: DATA_SOURCE_USER
           value: {{ template "postgresql.username" . }}
@@ -277,6 +305,8 @@ spec:
 {{ toYaml .Values.metrics.resources | indent 10 }}
 {{- end }}
       volumes:
+      - name: tmp
+        emptyDir: {sizeLimit: 64Mi}
       {{- if or (.Files.Glob "files/postgresql.conf") (.Files.Glob "files/pg_hba.conf") .Values.postgresqlConfiguration .Values.pgHbaConfiguration .Values.configurationConfigMap}}
       - name: postgresql-config
         configMap:
@@ -288,9 +318,16 @@ spec:
           name: {{ template "postgresql.extendedConfigurationCM" . }}
       {{- end }}
       {{- if .Values.usePasswordFile }}
-      - name: postgresql-orchestrator-password
+      - name: postgresql-password
         secret:
           secretName: {{ template "postgresql.secretName" . }}
+          items:
+            - key: {{ .Values.secretKeys.password }}
+              path: postgresql-password
+            {{- if .Values.replication.enabled }}
+            - key: {{ .Values.secretKeys.replicationPassword }}
+              path: postgresql-replication-password
+            {{- end }}
       {{- end }}
       {{- if  or (.Files.Glob "files/docker-entrypoint-initdb.d/*.{sh,sql,sql.gz}") .Values.initdbScriptsConfigMap .Values.initdbScripts }}
       - name: custom-init-scripts

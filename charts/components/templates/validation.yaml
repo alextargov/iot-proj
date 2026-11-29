@@ -1,0 +1,76 @@
+{{- $registry := required "global.registry.existingSecret is required; provision a kubernetes.io/dockerconfigjson secret first" .Values.global.registry.existingSecret -}}
+{{- if ne .Values.global.registry.secretKey ".dockerconfigjson" -}}
+{{- fail "global.registry.secretKey must be .dockerconfigjson for standard Kubernetes image pulls and Kaniko" -}}
+{{- end -}}
+{{- if .Values.global.database.manageSecrets -}}
+{{- fail "global.database.manageSecrets is unsupported: migration hooks require a pre-provisioned global.database.existingSecret" -}}
+{{- end -}}
+{{- if .Values.global.production.enabled -}}
+{{- $issuer := required "global.auth.issuer is required in production" .Values.global.auth.issuer -}}
+{{- if le (int .Values.global.auth.expirationHours) 0 -}}
+{{- fail "global.auth.expirationHours must be positive in production" -}}
+{{- end -}}
+{{- if .Values.global.registry.create -}}
+{{- fail "production requires a pre-provisioned global.registry.existingSecret; registry.create must be false" -}}
+{{- end -}}
+{{- if and .Values.global.production.requirePersistentCA (not .Values.global.deviceCA.existingSecret) -}}
+{{- fail "production requires global.deviceCA.existingSecret for a persistent managed device CA" -}}
+{{- end -}}
+{{- if .Values.global.orchestrator.authentication.allowJWTSigningNone -}}
+{{- fail "production forbids global.orchestrator.authentication.allowJWTSigningNone" -}}
+{{- end -}}
+{{- if has "*" .Values.global.orchestrator.authentication.allowedOrigins -}}
+{{- fail "production forbids wildcard global.orchestrator.authentication.allowedOrigins" -}}
+{{- end -}}
+{{- if .Values.global.schemaMigrator.seed -}}
+{{- fail "production forbids global.schemaMigrator.seed; provision users through an approved bootstrap process" -}}
+{{- end -}}
+{{- if not (or .Values.global.istio.gateway.tls.enabled .Values.global.istio.gateway.externalTLS) -}}
+{{- fail "production requires gateway.tls.enabled or explicit gateway.externalTLS at a trusted HTTPS edge" -}}
+{{- end -}}
+{{- if or (not .Values.global.istio.gateway.hosts) (has "*" .Values.global.istio.gateway.hosts) -}}
+{{- fail "production requires explicit global.istio.gateway.hosts (no wildcard host)" -}}
+{{- end -}}
+{{- range $name := list "orchestrator" "controller" "dashboard" -}}
+{{- $deployment := (index $.Values $name).deployment -}}
+{{- include "iot.requirePinnedImage" (dict "label" (printf "%s.deployment.image" $name) "image" (include "iot.image" $deployment.image)) -}}
+{{- include "iot.requireResources" (dict "label" (printf "%s.deployment" $name) "resources" $deployment.resources) -}}
+{{- include "iot.requireRestrictedSecurity" (dict "label" (printf "%s.deployment" $name) "pod" $deployment.podSecurityContext "container" $deployment.securityContext) -}}
+{{- include "iot.requireProbe" (dict "label" (printf "%s.deployment.startupProbe" $name) "probe" $deployment.startupProbe) -}}
+{{- if ne $name "orchestrator" -}}
+{{- include "iot.requireProbe" (dict "label" (printf "%s.deployment.readinessProbe" $name) "probe" $deployment.readinessProbe) -}}
+{{- include "iot.requireProbe" (dict "label" (printf "%s.deployment.livenessProbe" $name) "probe" $deployment.livenessProbe) -}}
+{{- end -}}
+{{- end -}}
+{{- if .Values.global.schemaMigrator.enabled -}}
+{{- $migrator := .Values.global.schemaMigrator.job -}}
+{{- include "iot.requirePinnedImage" (dict "label" "schemaMigrator.job.image" "image" (include "iot.image" $migrator.image)) -}}
+{{- include "iot.requireResources" (dict "label" "schemaMigrator.job" "resources" $migrator.resources) -}}
+{{- include "iot.requireRestrictedSecurity" (dict "label" "schemaMigrator.job" "pod" $migrator.podSecurityContext "container" $migrator.securityContext) -}}
+{{- if le (int .Values.global.schemaMigrator.activeDeadlineSeconds) 0 -}}
+{{- fail "schemaMigrator.activeDeadlineSeconds must be positive in production" -}}
+{{- end -}}
+{{- end -}}
+{{- $widget := .Values.controller.widget -}}
+{{- $prefix := required "controller.widget.imagePrefix is required in production" $widget.imagePrefix -}}
+{{- if not (contains "/" $prefix) -}}
+{{- fail "controller.widget.imagePrefix must include the approved registry/repository path" -}}
+{{- end -}}
+{{- include "iot.requirePinnedImage" (dict "label" "controller.widget.builder.image" "image" $widget.builder.image) -}}
+{{- if hasPrefix "gcr.io/kaniko-project/" $widget.builder.image -}}
+{{- fail "production requires a maintained Kaniko-compatible builder; upstream gcr.io/kaniko-project is archived" -}}
+{{- end -}}
+{{- include "iot.requirePinnedImage" (dict "label" "function.runtime.baseImage" "image" .Values.function.runtime.baseImage) -}}
+{{- include "iot.requireResources" (dict "label" "controller.widget.workload" "resources" $widget.workload.resources) -}}
+{{- include "iot.requireResources" (dict "label" "controller.widget.builder" "resources" $widget.builder.resources) -}}
+{{- include "iot.requireRestrictedSecurity" (dict "label" "controller.widget.workload" "pod" $widget.workload.podSecurityContext "container" $widget.workload.securityContext) -}}
+{{- range $probe := list "readinessProbe" "livenessProbe" "startupProbe" -}}
+{{- include "iot.requireProbe" (dict "label" (printf "controller.widget.workload.%s" $probe) "probe" (index $widget.workload $probe)) -}}
+{{- end -}}
+{{- if or $widget.builder.securityContext.allowPrivilegeEscalation $widget.builder.securityContext.privileged (ne (dig "seccompProfile" "type" "" $widget.builder.securityContext) "RuntimeDefault") -}}
+{{- fail "controller.widget.builder requires privileged=false, allowPrivilegeEscalation=false and RuntimeDefault seccomp" -}}
+{{- end -}}
+{{- if or (ne (int $widget.builder.securityContext.runAsUser) 0) $widget.builder.securityContext.runAsNonRoot $widget.builder.securityContext.readOnlyRootFilesystem -}}
+{{- fail "Kaniko-compatible controller.widget.builder requires root with writable rootfs for layer unpacking; isolate builder pods" -}}
+{{- end -}}
+{{- end -}}

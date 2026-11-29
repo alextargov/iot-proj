@@ -1,0 +1,19 @@
+# Prefer a managed PostgreSQL service/operator. This legacy chart needs a vetted
+# Bitnami-compatible image and storage/TLS configuration supplied by the operator.
+global:
+  production:
+    enabled: true
+existingSecret: iot-postgresql
+initdbScriptsConfigMap: ""
+postgresql:
+  postgresqlPassword: ""
+postgresqlPassword: ""
+image:
+  tag: ""
+volumePermissions:
+  enabled: false
+persistence:
+  enabled: true
+resources:
+  requests: {cpu: 250m, memory: 512Mi}
+  limits: {cpu: "1", memory: 1Gi}

@@ -2,7 +2,7 @@ apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
   name: {{ template "fullname" . }}-creator
-  namespace: iot-system
+  namespace: {{ .Release.Namespace }}
 rules:
   - apiGroups:
       - func.controller
@@ -12,12 +12,25 @@ rules:
       - create
       - get
       - list
+      - watch
+      - update
+      - patch
+      - delete
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list"]
 ---
 kind: RoleBinding
 apiVersion: rbac.authorization.k8s.io/v1
 metadata:
   name: {{ template "fullname" . }}-creator
-  namespace: iot-system
+  namespace: {{ .Release.Namespace }}
   labels:
     app: {{ .Chart.Name }}
     release: {{ .Release.Name }}
@@ -28,7 +41,7 @@ metadata:
 subjects:
   - kind: ServiceAccount
     name: {{ template "fullname" . }}
-    namespace: iot-system
+    namespace: {{ .Release.Namespace }}
 roleRef:
   kind: Role
   name: {{ template "fullname" . }}-creator

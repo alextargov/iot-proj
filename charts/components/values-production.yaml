@@ -1,0 +1,45 @@
+# Apply after values.yaml, then supply your private, non-secret image overrides.
+# Empty image references intentionally fail rendering until vetted images are supplied.
+global:
+  production:
+    enabled: true
+    requirePersistentCA: true
+  database:
+    existingSecret: iot-postgresql
+    manageSecrets: false
+  auth:
+    existingSecret: iot-auth
+  registry:
+    existingSecret: docker-secret
+    secretKey: .dockerconfigjson
+    create: false
+  deviceCA:
+    existingSecret: iot-device-ca
+  schemaMigrator:
+    seed: false
+    job:
+      image:
+        name: ""
+        version: ""
+  istio:
+    gateway:
+      hosts: []
+      tls:
+        enabled: true
+        credentialName: ""
+orchestrator:
+  deployment:
+    image: {name: "", version: ""}
+controller:
+  deployment:
+    image: {name: "", version: ""}
+  widget:
+    imagePrefix: ""
+    builder:
+      image: ""
+dashboard:
+  deployment:
+    image: {name: "", version: ""}
+function:
+  runtime:
+    baseImage: ""
