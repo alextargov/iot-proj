@@ -1,37 +1,35 @@
 <div class="device-delete__content">
-    <h1 mat-dialog-title>Delete device "{{ device.name }}"?</h1>
+    <h1 mat-dialog-title>{{ 'Delete device?' | t }} — {{ device.name }}</h1>
     <div mat-dialog-content>
         <p class="device-delete__warning">
             <mat-icon color="warn">warning</mat-icon>
-            This permanently deletes
-            <strong>{{ device.name }}</strong> along with its configuration,
-            authentication credentials, and recorded metrics. This action cannot
-            be undone.
+            <strong>{{ device.name }}</strong>:
+            {{ 'Its configuration, authentication credentials, and recorded metrics will be permanently deleted. This action cannot be undone.' | t }}
         </p>
 
         <p class="device-delete__prompt">
-            Type <strong>{{ device.name }}</strong> to confirm:
+            {{ 'Type the name to confirm:' | t }} <strong>{{ device.name }}</strong>
         </p>
         <mat-form-field appearance="outline" class="device-delete__field">
             <input
                 matInput
                 [(ngModel)]="confirmName"
                 (keyup.enter)="delete()"
-                placeholder="Device name"
-                aria-label="Type the device name to confirm deletion"
+                [placeholder]="'Device name' | t"
+                [attr.aria-label]="'Type the device name to confirm deletion' | t"
                 autocomplete="off"
             />
         </mat-form-field>
     </div>
     <div mat-dialog-actions align="end">
-        <button mat-button (click)="close()">Cancel</button>
+        <button mat-button (click)="close()">{{ 'Cancel' | t }}</button>
         <button
             mat-raised-button
             color="warn"
             [disabled]="!nameMatches"
             (click)="delete()"
         >
-            Delete device
+            {{ 'Delete device' | t }}
         </button>
     </div>
 </div>

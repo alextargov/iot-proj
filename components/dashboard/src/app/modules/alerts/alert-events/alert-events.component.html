@@ -1,6 +1,6 @@
 <div class="alert-events-container">
     <div class="header">
-        <h2>Alert Events</h2>
+        <h2>{{ 'Alert Events' | t }}</h2>
     </div>
 
     @if (loading) {
@@ -20,14 +20,14 @@
     } @else {
         <div class="events-toolbar">
             <mat-form-field appearance="outline" class="status-filter">
-                <mat-label>Status</mat-label>
+                <mat-label>{{ 'Status' | t }}</mat-label>
                 <mat-select
                     [(value)]="statusFilter"
                     (selectionChange)="onStatusFilterChange()"
                 >
                     @for (opt of statusOptions; track opt) {
                         <mat-option [value]="opt">
-                            {{ opt === 'ALL' ? 'All statuses' : opt }}
+                            {{ (opt === 'ALL' ? 'All statuses' : opt) | t }}
                         </mat-option>
                     }
                 </mat-select>
@@ -43,7 +43,7 @@
                     (click)="acknowledgeSelected()"
                 >
                     <mat-icon>done_all</mat-icon>
-                    Acknowledge {{ selection.selected.length }} selected
+                    {{ 'Acknowledge selected events' | t }} ({{ selection.selected.length }})
                 </button>
             }
         </div>
@@ -58,7 +58,7 @@
                         [checked]="isAllSelected()"
                         [indeterminate]="isSomeSelected()"
                         [disabled]="acknowledgeable.length === 0"
-                        aria-label="Select all triggered events"
+                        [attr.aria-label]="'Select all triggered events' | t"
                     ></mat-checkbox>
                 </th>
                 <td mat-cell *matCellDef="let event">
@@ -66,34 +66,34 @@
                         *ngIf="canWrite && isSelectable(event)"
                         (change)="selection.toggle(event)"
                         [checked]="selection.isSelected(event)"
-                        aria-label="Select event"
+                        [attr.aria-label]="'Select event' | t"
                     ></mat-checkbox>
                 </td>
             </ng-container>
 
             <!-- Status Column -->
             <ng-container matColumnDef="status">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Status</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'Status' | t }}</th>
                 <td mat-cell *matCellDef="let event">
                     <mat-icon [color]="getStatusColor(event.status)">
                         {{ getStatusIcon(event.status) }}
                     </mat-icon>
-                    <span class="status-text">{{ event.status }}</span>
+                    <span class="status-text">{{ event.status | t }}</span>
                 </td>
             </ng-container>
 
             <!-- Alert Rule Column -->
             <ng-container matColumnDef="alertRule">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Alert Rule</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'Alert Rule' | t }}</th>
                 <td mat-cell *matCellDef="let event">
                     <div class="alert-info">
-                        <span>{{ event.alertRule?.name || 'Unknown' }}</span>
+                        <span>{{ event.alertRule?.name || ('Unknown' | t) }}</span>
                         <span
                             *ngIf="event.alertRule?.severity"
                             class="severity-badge"
                             [ngClass]="'severity-' + event.alertRule.severity.toLowerCase()"
                         >
-                            {{ event.alertRule.severity }}
+                            {{ event.alertRule.severity | t }}
                         </span>
                     </div>
                 </td>
@@ -101,15 +101,15 @@
 
             <!-- Device Column -->
             <ng-container matColumnDef="device">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Device</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'Device' | t }}</th>
                 <td mat-cell *matCellDef="let event">
-                    {{ event.device?.name || 'Unknown' }}
+                    {{ event.device?.name || ('Unknown' | t) }}
                 </td>
             </ng-container>
 
             <!-- Triggered Values Column -->
             <ng-container matColumnDef="triggeredValues">
-                <th mat-header-cell *matHeaderCellDef>Triggered Values</th>
+                <th mat-header-cell *matHeaderCellDef>{{ 'Triggered Values' | t }}</th>
                 <td mat-cell *matCellDef="let event">
                     <code>{{ formatTriggeredValues(event.triggeredValues) }}</code>
                 </td>
@@ -117,15 +117,15 @@
 
             <!-- Triggered At Column -->
             <ng-container matColumnDef="triggeredAt">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>Triggered At</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'Triggered At' | t }}</th>
                 <td mat-cell *matCellDef="let event">
-                    {{ event.triggeredAt | date: 'medium' }}
+                    {{ event.triggeredAt | localizedDate: 'medium' }}
                 </td>
             </ng-container>
 
             <!-- Actions Column -->
             <ng-container matColumnDef="actions">
-                <th mat-header-cell *matHeaderCellDef>Actions</th>
+                <th mat-header-cell *matHeaderCellDef>{{ 'Actions' | t }}</th>
                 <td mat-cell *matCellDef="let event">
                     <button
                         mat-stroked-button
@@ -133,13 +133,13 @@
                         (click)="acknowledge(event)"
                         *ngIf="canWrite && event.status === 'TRIGGERED'"
                     >
-                        Acknowledge
+                        {{ 'Acknowledge' | t }}
                     </button>
                     <span
                         *ngIf="event.status !== 'TRIGGERED'"
                         class="acknowledged-text"
                     >
-                        {{ event.status === 'ACKNOWLEDGED' ? 'Acknowledged' : 'Resolved' }}
+                        {{ (event.status === 'ACKNOWLEDGED' ? 'Acknowledged' : 'Resolved') | t }}
                     </span>
                 </td>
             </ng-container>
@@ -153,7 +153,7 @@
 
             <tr class="mat-row" *matNoDataRow>
                 <td class="mat-cell" [attr.colspan]="displayedColumns.length">
-                    No events match the selected status.
+                    {{ 'No events match the selected status.' | t }}
                 </td>
             </tr>
         </table>
@@ -162,7 +162,7 @@
             [pageSizeOptions]="[10, 25, 50]"
             [pageSize]="10"
             showFirstLastButtons
-            aria-label="Select page of alert events"
+            [attr.aria-label]="'Select page of alert events' | t"
         ></mat-paginator>
     }
 </div>

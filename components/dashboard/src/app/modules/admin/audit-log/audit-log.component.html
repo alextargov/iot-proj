@@ -1,0 +1,22 @@
+<section class="operations-panel" [attr.aria-label]="'Audit log' | t">
+    <div class="operations-toolbar"><h2>{{ 'Audit log' | t }} ({{ total }})</h2><button mat-stroked-button (click)="refresh()" [disabled]="loading">{{ 'Refresh' | t }}</button></div>
+    <form class="operations-form" (ngSubmit)="applyFilters()">
+        <mat-form-field><mat-label>{{ 'Actor ID' | t }}</mat-label><input matInput name="actor" [(ngModel)]="actor" /></mat-form-field>
+        <mat-form-field><mat-label>{{ 'Action' | t }}</mat-label><input matInput name="action" [(ngModel)]="action" /></mat-form-field>
+        <mat-form-field><mat-label>{{ 'Resource type' | t }}</mat-label><input matInput name="resourceType" [(ngModel)]="resourceType" /></mat-form-field>
+        <mat-form-field><mat-label>{{ 'Resource ID' | t }}</mat-label><input matInput name="resourceId" [(ngModel)]="resourceId" /></mat-form-field>
+        <button mat-stroked-button type="submit" [disabled]="loading">{{ 'Apply filters' | t }}</button><button mat-button type="button" (click)="clear()">{{ 'Clear filters' | t }}</button>
+    </form>
+    <p>{{ 'Filters apply to the current page of 50 events.' | t }}</p>
+    @if (loading) { <p role="status">{{ 'Loading…' | t }}</p> }
+    @if (error) { <p role="alert">{{ 'Failed to load data. Please try again.' | t }}</p> }
+    @if (!loading && !error && !filtered.length) { <p>{{ 'No audit events match these filters.' | t }}</p> }
+    @if (filtered.length) {
+        <div class="operations-table-scroll"><table class="operations-table">
+            <thead><tr><th scope="col">{{ 'Timestamp' | t }}</th><th scope="col">{{ 'Username' | t }}</th><th scope="col">{{ 'Action' | t }}</th><th scope="col">{{ 'Resource type' | t }}</th><th scope="col">{{ 'Status' | t }}</th><th scope="col">{{ 'Actions' | t }}</th></tr></thead>
+            <tbody>@for (entry of filtered; track entry.id) { <tr><td>{{ entry.createdAt | date: 'medium': undefined: i18n.locale }}</td><td>{{ entry.username }}<br /><small>{{ entry.userId }}</small></td><td>{{ entry.action }}</td><td>{{ entry.resourceType }}<br />{{ entry.resourceName || entry.resourceId }}</td><td>{{ entry.status | t }}</td><td><button mat-button (click)="selected = entry" [attr.aria-label]="('Audit details' | t) + ' ' + entry.id">{{ 'Audit details' | t }}</button></td></tr> }</tbody>
+        </table></div>
+    }
+    <div class="operations-toolbar"><button mat-stroked-button (click)="previous()" [disabled]="loading || !page">{{ 'Previous page' | t }}</button><span>{{ page + 1 }}</span><button mat-stroked-button (click)="next()" [disabled]="loading || !hasNext">{{ 'Next page' | t }}</button></div>
+    @if (selected) { <section [attr.aria-label]="'Audit details' | t"><h3>{{ 'Audit details' | t }}</h3><p>{{ selected.resourceId }}</p><pre class="operations-logs" tabindex="0">{{ selected.details || '—' }}</pre>@if (selected.errorMessage) { <p>{{ selected.errorMessage }}</p> }<button mat-button (click)="selected = null">{{ 'Close' | t }}</button></section> }
+</section>

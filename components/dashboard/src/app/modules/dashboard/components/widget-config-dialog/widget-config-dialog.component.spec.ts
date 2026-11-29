@@ -1,10 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 
 import { MaterialModule } from '../../../../shared/material.module';
+import { I18nModule } from '../../../../shared/i18n/i18n.module';
 import {
     WidgetConfigDialogComponent,
     WidgetConfigDialogData,
@@ -31,7 +34,7 @@ describe('WidgetConfigDialogComponent', () => {
 
         return TestBed.configureTestingModule({
             declarations: [WidgetConfigDialogComponent],
-            imports: [NoopAnimationsModule, MaterialModule],
+            imports: [CommonModule, FormsModule, ReactiveFormsModule, NoopAnimationsModule, MaterialModule, I18nModule],
             providers: [
                 { provide: DeviceService, useValue: { getAllDevices: () => of([]) } },
                 { provide: MetricsService, useValue: metricsService },

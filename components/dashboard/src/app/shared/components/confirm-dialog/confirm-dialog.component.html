@@ -1,12 +1,11 @@
 <div class="confirm-dialog">
-    <h1 mat-dialog-title>{{ data.title }}</h1>
+    <h1 mat-dialog-title>{{ data.title | t: data.titleParams }}</h1>
     <div mat-dialog-content>
-        <p class="confirm-dialog__message">{{ data.message }}</p>
+        <p class="confirm-dialog__message">{{ data.message | t: data.messageParams }}</p>
 
         @if (data.requireTextConfirmation) {
             <p class="confirm-dialog__hint">
-                Type <strong>{{ data.requireTextConfirmation }}</strong> to
-                confirm.
+                {{ 'Type the name to confirm:' | t }} <strong>{{ data.requireTextConfirmation }}</strong>
             </p>
             <mat-form-field appearance="outline" class="confirm-dialog__field">
                 <input
@@ -14,21 +13,21 @@
                     [(ngModel)]="typedConfirmation"
                     (keyup.enter)="confirm()"
                     [placeholder]="data.requireTextConfirmation"
-                    aria-label="Confirmation text"
+                    [attr.aria-label]="'Confirmation text' | t"
                     autocomplete="off"
                 />
             </mat-form-field>
         }
     </div>
     <div mat-dialog-actions align="end">
-        <button mat-button (click)="cancel()">{{ data.cancelText }}</button>
+        <button mat-button (click)="cancel()">{{ data.cancelText | t }}</button>
         <button
             mat-raised-button
             [color]="data.confirmColor"
             [disabled]="!canConfirm"
             (click)="confirm()"
         >
-            {{ data.confirmText }}
+            {{ data.confirmText | t }}
         </button>
     </div>
 </div>

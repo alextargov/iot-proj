@@ -1,7 +1,7 @@
-<h2 mat-dialog-title>Choose a Template</h2>
+<h2 mat-dialog-title>{{ 'Choose a Template' | t }}</h2>
 
 <mat-dialog-content>
-    <p class="template-picker__description">Select a template to start with, or create a blank data model.</p>
+    <p class="template-picker__description">{{ 'Select a template to start with, or create a blank data model.' | t }}</p>
 
     <div class="template-picker__grid">
         <!-- Blank option -->
@@ -10,8 +10,8 @@
              (click)="selectTemplate(null)">
             <mat-icon class="template-picker__card-icon">note_add</mat-icon>
             <div class="template-picker__card-content">
-                <h4 class="template-picker__card-title">Blank</h4>
-                <p class="template-picker__card-description">Start with an empty schema</p>
+                <h4 class="template-picker__card-title">{{ 'Blank' | t }}</h4>
+                <p class="template-picker__card-description">{{ 'Start with an empty schema' | t }}</p>
             </div>
         </div>
 
@@ -22,8 +22,8 @@
                  (click)="selectTemplate(template)">
                 <mat-icon class="template-picker__card-icon">{{ template.icon }}</mat-icon>
                 <div class="template-picker__card-content">
-                    <h4 class="template-picker__card-title">{{ template.name }}</h4>
-                    <p class="template-picker__card-description">{{ template.description }}</p>
+                    <h4 class="template-picker__card-title">{{ template.name | t }}</h4>
+                    <p class="template-picker__card-description">{{ template.description | t }}</p>
                 </div>
             </div>
         }
@@ -31,8 +31,8 @@
 </mat-dialog-content>
 
 <mat-dialog-actions align="end">
-    <button mat-button (click)="cancel()">Cancel</button>
+    <button mat-button (click)="cancel()">{{ 'Cancel' | t }}</button>
     <button mat-flat-button color="primary" (click)="confirm()">
-        {{ selectedTemplate ? 'Use Template' : 'Start Blank' }}
+        {{ (selectedTemplate ? 'Use Template' : 'Start Blank') | t }}
     </button>
 </mat-dialog-actions>

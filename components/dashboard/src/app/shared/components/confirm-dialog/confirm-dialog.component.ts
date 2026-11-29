@@ -1,9 +1,12 @@
 import { Component, Inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { TranslationParams } from '../../i18n/i18n.service';
 
 export interface ConfirmDialogData {
     title: string;
     message: string;
+    titleParams?: TranslationParams;
+    messageParams?: TranslationParams;
     /** Confirm button label. Defaults to "Confirm". */
     confirmText?: string;
     /** Cancel button label. Defaults to "Cancel". */

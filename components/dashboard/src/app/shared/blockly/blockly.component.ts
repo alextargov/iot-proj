@@ -10,7 +10,11 @@ import {
     SimpleChanges,
     ViewChild,
     HostListener,
+    inject,
 } from '@angular/core';
+import { Subscription } from 'rxjs';
+import { I18nService } from '../i18n/i18n.service';
+import { localizeCustomBlockFields, localizeToolbox } from '../i18n/blockly-localization';
 import * as Blockly from 'blockly';
 import { javascriptGenerator } from 'blockly/javascript';
 import 'blockly/blocks';
@@ -49,6 +53,13 @@ import { CustomBlock, BlocklyConfig, registerCustomBlocks } from './blockly-util
     ],
 })
 export class BlocklyComponent implements AfterViewInit, OnChanges, OnDestroy {
+    private readonly i18n = inject(I18nService);
+    private readonly localeSubscription: Subscription = this.i18n.locale$.subscribe(() => {
+        if (this.workspace) {
+            if (this.config.toolbox) this.workspace.updateToolbox(localizeToolbox(this.config.toolbox, source => this.i18n.translate(source)) as Blockly.utils.toolbox.ToolboxDefinition);
+            this.localizeFields(true);
+        }
+    });
     @ViewChild('blocklyDiv') blocklyDiv!: ElementRef<HTMLDivElement>;
     @ViewChild('blocklyWrapper') blocklyWrapper!: ElementRef<HTMLDivElement>;
 
@@ -79,6 +90,7 @@ export class BlocklyComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     ngOnDestroy(): void {
+        this.localeSubscription.unsubscribe();
         if (this.workspace) {
             this.workspace.dispose();
             this.workspace = null;
@@ -101,10 +113,13 @@ export class BlocklyComponent implements AfterViewInit, OnChanges, OnDestroy {
 
         const options = {
             ...this.config,
+            toolbox: localizeToolbox(this.config.toolbox, source => this.i18n.translate(source)),
             readOnly: this.readOnly,
         } as Blockly.BlocklyOptions;
 
         this.workspace = Blockly.inject(this.blocklyDiv.nativeElement, options);
+        this.workspace.getFlyout()?.getWorkspace().addChangeListener(() => this.localizeFields());
+        this.localizeFields();
 
         this.workspace.addChangeListener((event: any) => {
             this.onWorkspaceChange(event);
@@ -127,6 +142,7 @@ export class BlocklyComponent implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     private onWorkspaceChange(event: any): void {
+        this.localizeFields();
         this.workspaceChange.emit(event);
 
         if (this.finishedLoading && this.workspace) {
@@ -148,6 +164,14 @@ export class BlocklyComponent implements AfterViewInit, OnChanges, OnDestroy {
                 console.error('Error generating XML:', e);
             }
         }
+    }
+
+    private localizeFields(refresh = false): void {
+        if (!this.workspace) return;
+        const translate = (source: string) => this.i18n.translate(source);
+        localizeCustomBlockFields(this.workspace, translate, refresh);
+        const flyout = this.workspace.getFlyout()?.getWorkspace();
+        if (flyout) localizeCustomBlockFields(flyout, translate, refresh);
     }
 
     public resize(): void {

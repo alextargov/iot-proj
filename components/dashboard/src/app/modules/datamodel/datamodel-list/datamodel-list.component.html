@@ -32,13 +32,13 @@
         ></app-empty-state>
     } @else {
         <mat-form-field appearance="outline" class="datamodel-list__search">
-            <mat-label>Search data models</mat-label>
+            <mat-label>{{ 'Search data models' | t }}</mat-label>
             <mat-icon matPrefix>search</mat-icon>
             <input
                 matInput
                 (keyup)="applyFilter($event)"
-                placeholder="Name or description"
-                aria-label="Search data models"
+                [placeholder]="'Name or description' | t"
+                [attr.aria-label]="'Search data models' | t"
             />
         </mat-form-field>
 
@@ -50,7 +50,7 @@
             class="mat-elevation-z8"
         >
             <ng-container *ngFor="let column of columnsToDisplay" [matColumnDef]="column.key">
-                <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ column.displayName }}</th>
+                <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ column.displayName | t }}</th>
                 <td mat-cell *matCellDef="let element">
                     @if (column.key === 'deviceCount') {
                         <span class="device-count-badge" [class.device-count-badge--zero]="element[column.key] === 0">
@@ -58,19 +58,21 @@
                         </span>
                     } @else if (column.key === 'currentVersion') {
                         <span class="version-badge">v{{ element[column.key] }}</span>
+                    } @else if (column.key === 'createdAt') {
+                        {{ element.createdAt | localizedDate: 'medium' }}
                     } @else {
                         {{ element[column.key] }}
                     }
                 </td>
             </ng-container>
             <ng-container matColumnDef="expand">
-                <th mat-header-cell *matHeaderCellDef aria-label="row actions">
+                <th mat-header-cell *matHeaderCellDef [attr.aria-label]="'row actions' | t">
                     &nbsp;
                 </th>
                 <td mat-cell *matCellDef="let element">
                     <button
                         mat-icon-button
-                        aria-label="expand row"
+                        [attr.aria-label]="'expand row' | t"
                         (click)="onToggleClick($event, element)"
                     >
                         @if (expandedElement !== element) {
@@ -82,7 +84,7 @@
 
                     <button
                         mat-icon-button
-                        matTooltip="Export"
+                        [matTooltip]="'Export' | t"
                         (click)="onExportClick($event, element)"
                     >
                         <mat-icon>download</mat-icon>
@@ -90,7 +92,7 @@
 
                     <button
                         mat-icon-button
-                        matTooltip="Version History"
+                        [matTooltip]="'Version History' | t"
                         (click)="onHistoryClick($event, element)"
                     >
                         <mat-icon>history</mat-icon>
@@ -98,7 +100,7 @@
 
                     <button
                         mat-icon-button
-                        matTooltip="Delete"
+                        [matTooltip]="'Delete' | t"
                         (click)="onDeleteClick($event, element)"
                     >
                         <mat-icon>delete</mat-icon>
@@ -147,7 +149,7 @@
             [pageSizeOptions]="[10, 25, 50]"
             [pageSize]="10"
             showFirstLastButtons
-            aria-label="Select page of data models"
+            [attr.aria-label]="'Select page of data models' | t"
         ></mat-paginator>
     }
 </div>

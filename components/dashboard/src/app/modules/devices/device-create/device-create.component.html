@@ -8,8 +8,8 @@
     #deviceStepper
     (selectionChange)="onStepChange($event)"
 >
-    <mat-step [stepControl]="metadataGroup" errorMessage="Name is required.">
-        <ng-template matStepLabel>Metadata</ng-template>
+    <mat-step [stepControl]="metadataGroup" [errorMessage]="'Name is required.' | t">
+        <ng-template matStepLabel>{{ 'Metadata' | t }}</ng-template>
 
         <div class="device-create__step">
             <div class="device-create__step-content">
@@ -23,7 +23,7 @@
             <div class="device-create__step-footer">
                 <span></span>
                 <button mat-flat-button color="primary" matStepperNext>
-                    Next
+                    {{ 'Next' | t }}
                     <mat-icon iconPositionEnd>arrow_forward</mat-icon>
                 </button>
             </div>
@@ -33,10 +33,10 @@
     <mat-step [stepControl]="authGroup">
         <ng-template matStepLabel>
             <p>
-                Connectivity
+                {{ 'Connectivity' | t }}
                 <mat-icon
                     #tooltip="matTooltip"
-                    matTooltip="Authorization data to access the device's APIs"
+                    [matTooltip]="'Authorization data to access the device APIs' | t"
                 >
                     help
                 </mat-icon>
@@ -53,18 +53,18 @@
             <div class="device-create__step-footer">
                 <button mat-stroked-button matStepperPrevious>
                     <mat-icon>arrow_back</mat-icon>
-                    Back
+                    {{ 'Back' | t }}
                 </button>
                 <button mat-flat-button color="primary" matStepperNext>
-                    Next
+                    {{ 'Next' | t }}
                     <mat-icon iconPositionEnd>arrow_forward</mat-icon>
                 </button>
             </div>
         </div>
     </mat-step>
 
-    <mat-step [stepControl]="dataModelGroup" errorMessage="A data model is required.">
-        <ng-template matStepLabel>Data Model</ng-template>
+    <mat-step [stepControl]="dataModelGroup" [errorMessage]="'A data model is required.' | t">
+        <ng-template matStepLabel>{{ 'Data model' | t }}</ng-template>
 
         <div class="device-create__step">
             <div class="device-create__step-content">
@@ -77,10 +77,10 @@
             <div class="device-create__step-footer">
                 <button mat-stroked-button matStepperPrevious>
                     <mat-icon>arrow_back</mat-icon>
-                    Back
+                    {{ 'Back' | t }}
                 </button>
                 <button mat-flat-button color="primary" matStepperNext>
-                    Next
+                    {{ 'Next' | t }}
                     <mat-icon iconPositionEnd>arrow_forward</mat-icon>
                 </button>
             </div>
@@ -88,28 +88,28 @@
     </mat-step>
 
     <mat-step>
-        <ng-template matStepLabel>Review</ng-template>
+        <ng-template matStepLabel>{{ 'Review' | t }}</ng-template>
 
         <div class="device-create__step">
             <div class="device-create__step-content">
                 <div class="device-create__review">
                     <mat-card>
                         <mat-card-header>
-                            <mat-card-title>Device Summary</mat-card-title>
+                            <mat-card-title>{{ 'Device summary' | t }}</mat-card-title>
                         </mat-card-header>
                         <mat-card-content>
                             <div class="device-create__review-section">
-                                <h4>Basic Information</h4>
+                                <h4>{{ 'Basic information' | t }}</h4>
                                 <div class="device-create__review-item">
-                                    <span class="device-create__review-label">Name:</span>
+                                    <span class="device-create__review-label">{{ 'Name' | t }}:</span>
                                     <span>{{ review.name || '-' }}</span>
                                 </div>
                                 <div class="device-create__review-item">
-                                    <span class="device-create__review-label">Description:</span>
+                                    <span class="device-create__review-label">{{ 'Description' | t }}:</span>
                                     <span>{{ review.description || '-' }}</span>
                                 </div>
                                 <div class="device-create__review-item">
-                                    <span class="device-create__review-label">Tags:</span>
+                                    <span class="device-create__review-label">{{ 'Tags' | t }}:</span>
                                     <span>
                                         @if (review.tags.length) {
                                             @for (tag of review.tags; track tag) {
@@ -123,25 +123,25 @@
                             </div>
 
                             <div class="device-create__review-section">
-                                <h4>Connection</h4>
+                                <h4>{{ 'Connection' | t }}</h4>
                                 <div class="device-create__review-item">
-                                    <span class="device-create__review-label">Device URL:</span>
+                                    <span class="device-create__review-label">{{ 'Device URL' | t }}:</span>
                                     <span>{{ review.deviceURL || '-' }}</span>
                                 </div>
                             </div>
 
                             <div class="device-create__review-section">
-                                <h4>Authorization</h4>
+                                <h4>{{ 'Authorization' | t }}</h4>
                                 <div class="device-create__review-item">
-                                    <span class="device-create__review-label">Auth Policy:</span>
-                                    <span>{{ review.authPolicy }}</span>
+                                    <span class="device-create__review-label">{{ 'Authorization policy' | t }}:</span>
+                                <span>{{ review.authPolicy | t }}</span>
                                 </div>
                             </div>
 
                             <div class="device-create__review-section">
-                                <h4>Data Model</h4>
+                                <h4>{{ 'Data model' | t }}</h4>
                                 <div class="device-create__review-item">
-                                    <span class="device-create__review-label">Selected Model:</span>
+                                    <span class="device-create__review-label">{{ 'Selected model' | t }}:</span>
                                     <span>{{ review.dataModelName || '-' }}</span>
                                 </div>
                             </div>
@@ -154,11 +154,11 @@
                 <div class="device-create__step-footer-left">
                     <button mat-stroked-button matStepperPrevious>
                         <mat-icon>arrow_back</mat-icon>
-                        Back
+                        {{ 'Back' | t }}
                     </button>
                     <button mat-stroked-button color="warn" (click)="onResetClick(deviceStepper)">
                         <mat-icon>refresh</mat-icon>
-                        Reset
+                        {{ 'Reset' | t }}
                     </button>
                 </div>
                 <button
@@ -172,7 +172,7 @@
                     } @else {
                         <mat-icon>save</mat-icon>
                     }
-                    {{ isSaving ? 'Saving...' : 'Save Device' }}
+                    {{ (isSaving ? 'Saving…' : 'Save device') | t }}
                 </button>
             </div>
         </div>

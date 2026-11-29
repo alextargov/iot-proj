@@ -6,6 +6,8 @@ import {
     RouterStateSnapshot,
 } from '@angular/router';
 import { AuthService, Role } from '../services/auth/auth.service';
+import { WorkspaceService } from '../services/workspace/workspace.service';
+import { catchError, map, of } from 'rxjs';
 
 /**
  * RoleGuard restricts a route to users with at least the role listed in the
@@ -18,7 +20,7 @@ import { AuthService, Role } from '../services/auth/auth.service';
  */
 @Injectable({ providedIn: 'root' })
 export class RoleGuard implements CanActivate {
-    constructor(private router: Router, private authService: AuthService) {}
+    constructor(private router: Router, private authService: AuthService, private workspaces: WorkspaceService) {}
 
     canActivate(route: ActivatedRouteSnapshot, _state: RouterStateSnapshot) {
         if (!this.authService.isLoggedIn()) {
@@ -27,12 +29,14 @@ export class RoleGuard implements CanActivate {
         }
 
         const minimumRole = route.data['minimumRole'] as Role | undefined;
-        if (!minimumRole || this.authService.hasRole(minimumRole)) {
+        if (!minimumRole) {
             return true;
         }
-
-        // Authenticated but insufficient role.
-        this.router.navigate(['/home']);
-        return false;
+        const userId = this.authService.getCurrentUser()?.userId;
+        if (!userId) return this.router.createUrlTree(['/login']);
+        return this.workspaces.load(userId).pipe(
+            map(() => this.authService.hasRole(minimumRole) || (route.data['allowGlobalAdmin'] && this.authService.hasGlobalRole('ADMIN')) ? true : this.router.createUrlTree(['/home'])),
+            catchError(() => of(this.router.createUrlTree(['/home']))),
+        );
     }
 }

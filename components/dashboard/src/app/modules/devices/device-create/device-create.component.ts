@@ -85,6 +85,16 @@ export class DeviceCreateComponent
 
     public ngOnInit(): void {
         const duplicateData = history.state?.duplicate;
+        const discoveryData = history.state?.discovery;
+
+        if (discoveryData && typeof discoveryData.name === 'string') {
+            this.initialMetadata = {
+                name: discoveryData.name,
+                description: discoveryData.description,
+                deviceURL: discoveryData.deviceURL,
+                tags: [],
+            };
+        }
 
         if (duplicateData) {
             this.initialMetadata = {

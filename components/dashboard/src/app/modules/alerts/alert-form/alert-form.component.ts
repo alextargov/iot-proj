@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 import {
     AbstractControl,
     FormBuilder,
@@ -55,6 +56,7 @@ export function jsonValidator(
     standalone: false,
 })
 export class AlertFormComponent implements OnInit, HasUnsavedChanges {
+    private readonly i18n = inject(I18nService);
     form: FormGroup;
     isEdit = false;
     alertId?: string;
@@ -379,15 +381,15 @@ export class AlertFormComponent implements OnInit, HasUnsavedChanges {
     private operatorPhrase(op: AlertConditionOperator): string {
         switch (op) {
             case AlertConditionOperator.GT:
-                return 'is above';
+                return this.i18n.message('is above');
             case AlertConditionOperator.LT:
-                return 'is below';
+                return this.i18n.message('is below');
             case AlertConditionOperator.GTE:
-                return 'is at least';
+                return this.i18n.message('is at least');
             case AlertConditionOperator.LTE:
-                return 'is at most';
+                return this.i18n.message('is at most');
             case AlertConditionOperator.EQ:
-                return 'equals';
+                return this.i18n.message('equals');
             default:
                 return this.getOperatorDisplay(op);
         }
@@ -400,7 +402,7 @@ export class AlertFormComponent implements OnInit, HasUnsavedChanges {
         }
         const raw = this.form.value;
         const deviceName =
-            this.devices.find((d) => d.id === raw.deviceId)?.name ?? 'a device';
+            this.devices.find((d) => d.id === raw.deviceId)?.name ?? this.i18n.message('a device');
 
         const groupPhrases: string[] = (raw.conditionGroups ?? [])
             .map((g: any) =>
@@ -410,20 +412,22 @@ export class AlertFormComponent implements OnInit, HasUnsavedChanges {
                         (c: any) =>
                             `${c.metricName} ${this.operatorPhrase(c.operator)} ${c.threshold}`
                     )
-                    .join(' AND ')
+                    .join(` ${this.i18n.message('AND')} `)
             )
             .filter((p: string) => p.length > 0);
 
         const when = groupPhrases.length
-            ? groupPhrases.map((p: string) => `(${p})`).join(' OR ')
-            : 'a condition is met';
+            ? groupPhrases.map((p: string) => `(${p})`).join(` ${this.i18n.message('OR')} `)
+            : this.i18n.message('a condition is met');
 
         const count = (raw.notifications ?? []).length;
         const notify = count
-            ? `send ${count} notification${count > 1 ? 's' : ''}`
-            : 'record an event';
+            ? this.i18n.message('send {count} notification(s)', { count })
+            : this.i18n.message('record an event');
 
-        return `Raise a ${raw.severity ?? ''} alert and ${notify} when ${deviceName}'s ${when}.`;
+        return this.i18n.message('Raise a {severity} alert and {notification} when {device}\'s {condition}.', {
+            severity: this.i18n.translate(raw.severity ?? ''), notification: notify, device: deviceName, condition: when,
+        });
     }
 
     // --- Test against recent metrics --------------------------------------

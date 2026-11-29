@@ -1,10 +1,10 @@
 <h2 mat-dialog-title>
     @if (viewMode === 'list') {
-        Version History - {{ data.dataModel.name }}
+        {{ 'Version History' | t }} — {{ data.dataModel.name }}
     } @else if (viewMode === 'view') {
-        Version {{ selectedVersion?.versionNumber }}
+        {{ 'Version' | t }} {{ selectedVersion?.versionNumber }}
     } @else {
-        Compare Versions
+        {{ 'Compare Versions' | t }}
     }
 </h2>
 
@@ -16,46 +16,46 @@
     } @else if (viewMode === 'list') {
         <div class="version-list">
             @if (versions.length === 0) {
-                <p class="no-versions">No version history available.</p>
+                <p class="no-versions">{{ 'No version history available.' | t }}</p>
             } @else {
                 <table mat-table [dataSource]="versions" class="mat-elevation-z2">
                     <ng-container matColumnDef="version">
-                        <th mat-header-cell *matHeaderCellDef>Version</th>
+                        <th mat-header-cell *matHeaderCellDef>{{ 'Version' | t }}</th>
                         <td mat-cell *matCellDef="let version">
                             <span class="version-badge" [class.version-badge--current]="version.versionNumber === data.dataModel.currentVersion">
                                 v{{ version.versionNumber }}
                                 @if (version.versionNumber === data.dataModel.currentVersion) {
-                                    <span class="current-tag">current</span>
+                                    <span class="current-tag">{{ 'current' | t }}</span>
                                 }
                             </span>
                         </td>
                     </ng-container>
 
                     <ng-container matColumnDef="description">
-                        <th mat-header-cell *matHeaderCellDef>Description</th>
+                        <th mat-header-cell *matHeaderCellDef>{{ 'Description' | t }}</th>
                         <td mat-cell *matCellDef="let version">
-                            {{ version.changeDescription || 'No description' }}
+                            {{ version.changeDescription || ('No description' | t) }}
                         </td>
                     </ng-container>
 
                     <ng-container matColumnDef="createdAt">
-                        <th mat-header-cell *matHeaderCellDef>Created At</th>
+                        <th mat-header-cell *matHeaderCellDef>{{ 'Created At' | t }}</th>
                         <td mat-cell *matCellDef="let version">
-                            {{ formatDate(version.createdAt) }}
+                            {{ version.createdAt | localizedDate: 'medium' }}
                         </td>
                     </ng-container>
 
                     <ng-container matColumnDef="actions">
                         <th mat-header-cell *matHeaderCellDef></th>
                         <td mat-cell *matCellDef="let version">
-                            <button mat-icon-button matTooltip="View" (click)="onViewClick(version)">
+                            <button mat-icon-button [matTooltip]="'View' | t" (click)="onViewClick(version)">
                                 <mat-icon>visibility</mat-icon>
                             </button>
-                            <button mat-icon-button matTooltip="Compare with current" (click)="onCompareClick(version)"
+                            <button mat-icon-button [matTooltip]="'Compare with current' | t" (click)="onCompareClick(version)"
                                     [disabled]="version.versionNumber === data.dataModel.currentVersion">
                                 <mat-icon>compare_arrows</mat-icon>
                             </button>
-                            <button mat-icon-button matTooltip="Restore this version" (click)="onRestoreClick(version)"
+                            <button mat-icon-button [matTooltip]="'Restore this version' | t" (click)="onRestoreClick(version)"
                                     [disabled]="version.versionNumber === data.dataModel.currentVersion">
                                 <mat-icon>restore</mat-icon>
                             </button>
@@ -70,14 +70,14 @@
     } @else if (viewMode === 'view' && selectedVersion) {
         <div class="version-view">
             <div class="version-info">
-                <p><strong>Version:</strong> {{ selectedVersion.versionNumber }}</p>
-                <p><strong>Created:</strong> {{ formatDate(selectedVersion.createdAt) }}</p>
+                <p><strong>{{ 'Version:' | t }}</strong> {{ selectedVersion.versionNumber }}</p>
+                <p><strong>{{ 'Created:' | t }}</strong> {{ selectedVersion.createdAt | localizedDate: 'medium' }}</p>
                 @if (selectedVersion.changeDescription) {
-                    <p><strong>Description:</strong> {{ selectedVersion.changeDescription }}</p>
+                    <p><strong>{{ 'Description:' | t }}</strong> {{ selectedVersion.changeDescription }}</p>
                 }
             </div>
             <div class="schema-view">
-                <h4>Schema</h4>
+                <h4>{{ 'Schema' | t }}</h4>
                 <pre class="schema-code">{{ formatSchema(selectedVersion.schema) }}</pre>
             </div>
         </div>
@@ -85,7 +85,7 @@
         <div class="version-compare-diff">
             <div class="diff-legend">
                 <span class="diff-legend__item diff-legend__item--remove">− v{{ compareVersion.versionNumber }}</span>
-                <span class="diff-legend__item diff-legend__item--add">+ current (v{{ data.dataModel.currentVersion }})</span>
+                <span class="diff-legend__item diff-legend__item--add">+ {{ 'current' | t }} (v{{ data.dataModel.currentVersion }})</span>
             </div>
             <pre class="schema-diff"><code>@for (line of diff; track $index) {<span
                 class="diff-line"
@@ -101,8 +101,8 @@
     @if (viewMode !== 'list') {
         <button mat-button (click)="onBackClick()">
             <mat-icon>arrow_back</mat-icon>
-            Back
+            {{ 'Back' | t }}
         </button>
     }
-    <button mat-button (click)="onClose()">Close</button>
+    <button mat-button (click)="onClose()">{{ 'Close' | t }}</button>
 </mat-dialog-actions>

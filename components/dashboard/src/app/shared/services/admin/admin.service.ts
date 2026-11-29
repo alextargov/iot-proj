@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { Observable, map, tap } from 'rxjs';
+import { WorkspaceService } from '../workspace/workspace.service';
 import {
     GetUsersGQL,
     UpdateUserRoleAdminGQL,
@@ -32,7 +33,8 @@ export class AdminService {
         private deleteOrgGQL: DeleteOrganizationGQL,
         private addMemberGQL: AddOrganizationMemberGQL,
         private updateMemberRoleGQL: UpdateOrganizationMemberRoleGQL,
-        private removeMemberGQL: RemoveOrganizationMemberGQL
+        private removeMemberGQL: RemoveOrganizationMemberGQL,
+        private workspaces: WorkspaceService
     ) {}
 
     // ---- Users ----
@@ -46,7 +48,7 @@ export class AdminService {
     updateUserRole(userId: string, role: Role): Observable<Role | null> {
         return this.updateUserRoleGQL
             .mutate({ variables: { userId, role } })
-            .pipe(map((res) => (res.data?.updateUserRole?.role as Role) ?? null));
+            .pipe(tap(() => this.workspaces.invalidate()), map((res) => (res.data?.updateUserRole?.role as Role) ?? null));
     }
 
     // ---- Organizations ----
@@ -60,19 +62,19 @@ export class AdminService {
     createOrganization(name: string): Observable<OrganizationInfoFragment | null> {
         return this.createOrgGQL
             .mutate({ variables: { input: { name } } })
-            .pipe(map((res) => res.data?.createOrganization ?? null));
+            .pipe(tap(() => this.workspaces.invalidate()), map((res) => res.data?.createOrganization ?? null));
     }
 
     renameOrganization(id: string, name: string): Observable<OrganizationInfoFragment | null> {
         return this.renameOrgGQL
             .mutate({ variables: { id, name } })
-            .pipe(map((res) => res.data?.renameOrganization ?? null));
+            .pipe(tap(() => this.workspaces.invalidate()), map((res) => res.data?.renameOrganization ?? null));
     }
 
     deleteOrganization(id: string): Observable<string | null> {
         return this.deleteOrgGQL
             .mutate({ variables: { id } })
-            .pipe(map((res) => res.data?.deleteOrganization ?? null));
+            .pipe(tap(() => this.workspaces.invalidate()), map((res) => res.data?.deleteOrganization ?? null));
     }
 
     addMember(
@@ -82,7 +84,7 @@ export class AdminService {
     ): Observable<OrganizationInfoFragment | null> {
         return this.addMemberGQL
             .mutate({ variables: { organizationId, userId, role } })
-            .pipe(map((res) => res.data?.addOrganizationMember ?? null));
+            .pipe(tap(() => this.workspaces.invalidate()), map((res) => res.data?.addOrganizationMember ?? null));
     }
 
     updateMemberRole(
@@ -92,7 +94,7 @@ export class AdminService {
     ): Observable<OrganizationInfoFragment | null> {
         return this.updateMemberRoleGQL
             .mutate({ variables: { organizationId, userId, role } })
-            .pipe(map((res) => res.data?.updateOrganizationMemberRole ?? null));
+            .pipe(tap(() => this.workspaces.invalidate()), map((res) => res.data?.updateOrganizationMemberRole ?? null));
     }
 
     removeMember(
@@ -101,6 +103,6 @@ export class AdminService {
     ): Observable<OrganizationInfoFragment | null> {
         return this.removeMemberGQL
             .mutate({ variables: { organizationId, userId } })
-            .pipe(map((res) => res.data?.removeOrganizationMember ?? null));
+            .pipe(tap(() => this.workspaces.invalidate()), map((res) => res.data?.removeOrganizationMember ?? null));
     }
 }

@@ -6,6 +6,11 @@ import { RoleGuard } from './shared/guards/role.guard';
 
 const routes: Routes = [
     {
+        path: 'device-tools',
+        loadChildren: () => import('./modules/device-tools/device-tools.module').then(m => m.DeviceToolsModule),
+        canActivate: [AuthGuard],
+    },
+    {
         path: 'home',
         loadChildren: () =>
             import('./modules/home/home.module').then((m) => m.HomeModule),
@@ -66,7 +71,7 @@ const routes: Routes = [
         loadChildren: () =>
             import('./modules/admin/admin.module').then((m) => m.AdminModule),
         canActivate: [AuthGuard, RoleGuard],
-        data: { minimumRole: 'ADMIN' },
+        data: { minimumRole: 'ADMIN', allowGlobalAdmin: true },
     },
     {
         path: 'login',

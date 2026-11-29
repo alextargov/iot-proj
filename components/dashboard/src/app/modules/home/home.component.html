@@ -1,9 +1,9 @@
 <div class="home__header">
     <div class="home__header-title">
-        <h2>Overview</h2>
+        <h2>{{ 'Overview' | t }}</h2>
         @if (lastUpdated) {
             <span class="home__last-updated" aria-live="polite">
-                Last updated {{ lastUpdated | date: 'HH:mm:ss' }}
+                {{ 'Last updated' | t }} {{ lastUpdated | localizedDate: 'HH:mm:ss' }}
             </span>
         }
     </div>
@@ -12,8 +12,8 @@
             mat-icon-button
             (click)="refresh()"
             [disabled]="isInitialLoading"
-            matTooltip="Refresh"
-            aria-label="Refresh statistics"
+            [matTooltip]="'Refresh' | t"
+            [attr.aria-label]="'Refresh statistics' | t"
         >
             <mat-icon>refresh</mat-icon>
         </button>
@@ -24,16 +24,16 @@
     @if (error && !overview) {
         <div class="home__error">
             <mat-icon>error_outline</mat-icon>
-            <span>{{ error }}</span>
-            <button mat-button color="primary" (click)="refresh()">Retry</button>
+            <span>{{ error | t }}</span>
+            <button mat-button color="primary" (click)="refresh()">{{ 'Retry' | t }}</button>
         </div>
     } @else {
         <!-- Devices Card -->
         <mat-card class="home__card home__card--devices">
             <mat-card-header>
                 <mat-icon mat-card-avatar class="home__card-icon">devices</mat-icon>
-                <mat-card-title>Devices</mat-card-title>
-                <mat-card-subtitle>IoT device management</mat-card-subtitle>
+                <mat-card-title>{{ 'Devices' | t }}</mat-card-title>
+                <mat-card-subtitle>{{ 'IoT device management' | t }}</mat-card-subtitle>
             </mat-card-header>
             <mat-card-content>
                 @if (isInitialLoading) {
@@ -44,7 +44,7 @@
                         type="button"
                         class="home__card-total home__card-total--link"
                         (click)="navigateTo('/devices')"
-                        matTooltip="View all devices"
+                        [matTooltip]="'View all devices' | t"
                     >
                         {{ overview.stats.devices.total }}
                     </button>
@@ -53,37 +53,37 @@
                             type="button"
                             class="home__card-stat home__card-stat--success"
                             (click)="navigateTo('/devices', { status: 'active' })"
-                            matTooltip="View active devices"
+                            [matTooltip]="'View active devices' | t"
                         >
                             <span class="home__card-stat-value">{{ overview.stats.devices.active }}</span>
-                            <span class="home__card-stat-label">Active</span>
+                            <span class="home__card-stat-label">{{ 'Active' | t }}</span>
                         </button>
                         <button
                             type="button"
                             class="home__card-stat home__card-stat--warning"
                             (click)="navigateTo('/devices', { status: 'initial' })"
-                            matTooltip="View devices awaiting setup"
+                            [matTooltip]="'View devices awaiting setup' | t"
                         >
                             <span class="home__card-stat-value">{{ overview.stats.devices.initial }}</span>
-                            <span class="home__card-stat-label">Initial</span>
+                            <span class="home__card-stat-label">{{ 'Initial' | t }}</span>
                         </button>
                         <button
                             type="button"
                             class="home__card-stat home__card-stat--error"
                             (click)="navigateTo('/devices', { status: 'issues' })"
-                            matTooltip="View devices with errors or unreachable"
+                            [matTooltip]="'View devices with errors or unreachable' | t"
                         >
                             <span class="home__card-stat-value">{{ overview.stats.devices.error + overview.stats.devices.unreachable }}</span>
-                            <span class="home__card-stat-label">Issues</span>
+                            <span class="home__card-stat-label">{{ 'Issues' | t }}</span>
                         </button>
                     </div>
                 }
             </mat-card-content>
             <mat-card-actions>
                 <button mat-button color="primary" (click)="navigateTo('/devices/create')">
-                    <mat-icon>add</mat-icon> Add Device
+                    <mat-icon>add</mat-icon> {{ 'Add Device' | t }}
                 </button>
-                <button mat-button (click)="navigateTo('/devices')">View All</button>
+                <button mat-button (click)="navigateTo('/devices')">{{ 'View All' | t }}</button>
             </mat-card-actions>
         </mat-card>
 
@@ -91,8 +91,8 @@
         <mat-card class="home__card home__card--widgets">
             <mat-card-header>
                 <mat-icon mat-card-avatar class="home__card-icon">widgets</mat-icon>
-                <mat-card-title>Widgets</mat-card-title>
-                <mat-card-subtitle>Automation workflows</mat-card-subtitle>
+                <mat-card-title>{{ 'Widgets' | t }}</mat-card-title>
+                <mat-card-subtitle>{{ 'Automation workflows' | t }}</mat-card-subtitle>
             </mat-card-header>
             <mat-card-content>
                 @if (isInitialLoading) {
@@ -103,7 +103,7 @@
                         type="button"
                         class="home__card-total home__card-total--link"
                         (click)="navigateTo('/widgets')"
-                        matTooltip="View all widgets"
+                        [matTooltip]="'View all widgets' | t"
                     >
                         {{ overview.stats.widgets.total }}
                     </button>
@@ -112,28 +112,28 @@
                             type="button"
                             class="home__card-stat home__card-stat--success"
                             (click)="navigateTo('/widgets', { status: 'active' })"
-                            matTooltip="View active widgets"
+                            [matTooltip]="'View active widgets' | t"
                         >
                             <span class="home__card-stat-value">{{ overview.stats.widgets.active }}</span>
-                            <span class="home__card-stat-label">Active</span>
+                            <span class="home__card-stat-label">{{ 'Active' | t }}</span>
                         </button>
                         <button
                             type="button"
                             class="home__card-stat home__card-stat--neutral"
                             (click)="navigateTo('/widgets', { status: 'inactive' })"
-                            matTooltip="View inactive widgets"
+                            [matTooltip]="'View inactive widgets' | t"
                         >
                             <span class="home__card-stat-value">{{ overview.stats.widgets.inactive }}</span>
-                            <span class="home__card-stat-label">Inactive</span>
+                            <span class="home__card-stat-label">{{ 'Inactive' | t }}</span>
                         </button>
                     </div>
                 }
             </mat-card-content>
             <mat-card-actions>
                 <button mat-button color="primary" (click)="navigateTo('/widgets/create')">
-                    <mat-icon>add</mat-icon> Add Widget
+                    <mat-icon>add</mat-icon> {{ 'Add Widget' | t }}
                 </button>
-                <button mat-button (click)="navigateTo('/widgets')">View All</button>
+                <button mat-button (click)="navigateTo('/widgets')">{{ 'View All' | t }}</button>
             </mat-card-actions>
         </mat-card>
 
@@ -141,8 +141,8 @@
         <mat-card class="home__card home__card--recent">
             <mat-card-header>
                 <mat-icon mat-card-avatar class="home__card-icon">history</mat-icon>
-                <mat-card-title>Recent devices</mat-card-title>
-                <mat-card-subtitle>Recently updated</mat-card-subtitle>
+                <mat-card-title>{{ 'Recent devices' | t }}</mat-card-title>
+                <mat-card-subtitle>{{ 'Recently updated' | t }}</mat-card-subtitle>
             </mat-card-header>
             <mat-card-content>
                 @if (isInitialLoading) {
@@ -159,7 +159,7 @@
                                     <span
                                         class="status-badge status-badge--sm"
                                         [ngClass]="statusConfig(device.status).cssClass"
-                                        [matTooltip]="statusConfig(device.status).tooltip"
+                                        [matTooltip]="statusConfig(device.status).tooltip | t"
                                     >
                                         <mat-icon class="status-badge__icon">{{ statusConfig(device.status).icon }}</mat-icon>
                                     </span>
@@ -170,7 +170,7 @@
                         }
                     </ul>
                 } @else {
-                    <p class="home__empty">No devices yet.</p>
+                    <p class="home__empty">{{ 'No devices yet.' | t }}</p>
                 }
             </mat-card-content>
         </mat-card>
@@ -179,8 +179,8 @@
         <mat-card class="home__card home__card--alerts">
             <mat-card-header>
                 <mat-icon mat-card-avatar class="home__card-icon">notifications_active</mat-icon>
-                <mat-card-title>Open alerts</mat-card-title>
-                <mat-card-subtitle>Unacknowledged events</mat-card-subtitle>
+                <mat-card-title>{{ 'Open alerts' | t }}</mat-card-title>
+                <mat-card-subtitle>{{ 'Unacknowledged events' | t }}</mat-card-subtitle>
             </mat-card-header>
             <mat-card-content>
                 @if (isInitialLoading) {
@@ -191,22 +191,22 @@
                         class="home__card-total home__card-total--link"
                         [class.home__card-total--alarm]="openAlerts > 0"
                         (click)="navigateTo('/alerts')"
-                        matTooltip="View alerts"
+                        [matTooltip]="'View alerts' | t"
                     >
                         {{ openAlerts }}
                     </button>
                     <p class="home__alerts-caption">
                         @if (openAlerts > 0) {
-                            event(s) need attention
+                            {{ 'event(s) need attention' | t }}
                         } @else {
-                            All clear
+                            {{ 'All clear' | t }}
                         }
                     </p>
                 }
             </mat-card-content>
             <mat-card-actions>
                 <button mat-button color="primary" (click)="navigateTo('/alerts')">
-                    <mat-icon>open_in_new</mat-icon> View Alerts
+                    <mat-icon>open_in_new</mat-icon> {{ 'View Alerts' | t }}
                 </button>
             </mat-card-actions>
         </mat-card>

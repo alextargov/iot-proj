@@ -5,6 +5,7 @@ import { ActivatedRoute } from '@angular/router';
 import { of } from 'rxjs';
 
 import { MaterialModule } from '../../shared/material.module';
+import { I18nModule } from '../../shared/i18n/i18n.module';
 import { DashboardComponent } from './dashboard.component';
 import { DashboardLayoutService } from '../../shared/services/dashboard-layout/dashboard-layout.service';
 import { ToastrService } from '../../shared/services/toastr/toastr.service';
@@ -52,7 +53,7 @@ describe('DashboardComponent', () => {
 
         await TestBed.configureTestingModule({
             declarations: [DashboardComponent],
-            imports: [NoopAnimationsModule, MaterialModule],
+            imports: [NoopAnimationsModule, MaterialModule, I18nModule],
             providers: [
                 { provide: DashboardLayoutService, useValue: layoutService },
                 { provide: ToastrService, useValue: { showSuccess: () => {}, showError: () => {} } },

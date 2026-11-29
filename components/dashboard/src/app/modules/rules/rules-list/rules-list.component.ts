@@ -1,4 +1,5 @@
-import { Component, OnInit, AfterViewInit, ViewChild, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, AfterViewInit, ViewChild, ChangeDetectorRef, inject } from '@angular/core';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 import { MatTableDataSource } from '@angular/material/table';
 import { MatSort } from '@angular/material/sort';
 import { MatPaginator } from '@angular/material/paginator';
@@ -16,6 +17,7 @@ import { ToastrService } from '../../../shared/services/toastr/toastr.service';
     standalone: false,
 })
 export class RulesListComponent implements OnInit, AfterViewInit {
+    private readonly i18n = inject(I18nService);
     @ViewChild(MatSort) sort!: MatSort;
     @ViewChild(MatPaginator) paginator!: MatPaginator;
 
@@ -95,7 +97,7 @@ export class RulesListComponent implements OnInit, AfterViewInit {
             next: () => {
                 rule.enabled = !rule.enabled;
                 this.toast.showSuccess(
-                    `Rule ${rule.enabled ? 'enabled' : 'disabled'}`
+                    rule.enabled ? 'Rule enabled' : 'Rule disabled'
                 );
                 this.cdr.detectChanges();
             },
@@ -107,7 +109,8 @@ export class RulesListComponent implements OnInit, AfterViewInit {
         this.confirm
             .confirmDelete(rule.name, {
                 title: 'Delete automation rule?',
-                message: `"${rule.name}" and its conditions and actions will be permanently removed.`,
+                message: '"{name}" and its conditions and actions will be permanently removed.',
+                messageParams: { name: rule.name },
             })
             .subscribe((confirmed) => {
                 if (!confirmed) {
@@ -129,19 +132,19 @@ export class RulesListComponent implements OnInit, AfterViewInit {
 
     formatConditions(rule: AutomationRuleInfoFragment): string {
         if (!rule.conditions || rule.conditions.length === 0) {
-            return 'No conditions';
+            return this.i18n.message('No conditions');
         }
         return rule.conditions
             .map((group) => {
                 const condStr = group.conditions
                     .map((c) => `${c.metricName} ${c.operator} ${c.threshold}`)
-                    .join(' AND ');
+                    .join(` ${this.i18n.message('AND')} `);
                 return `(${condStr})`;
             })
-            .join(' OR ');
+            .join(` ${this.i18n.message('OR')} `);
     }
 
     formatActions(rule: AutomationRuleInfoFragment): string {
-        return `${rule.actions?.length ?? 0} action(s)`;
+        return this.i18n.message('{count} action(s)', { count: rule.actions?.length ?? 0 });
     }
 }

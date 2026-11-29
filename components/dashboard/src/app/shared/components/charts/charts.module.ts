@@ -10,11 +10,13 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { FormsModule } from '@angular/forms';
 
 import { DeviceMetricsChartComponent } from './device-metrics-chart/device-metrics-chart.component';
+import { I18nModule } from '../../i18n/i18n.module';
 
 @NgModule({
     declarations: [DeviceMetricsChartComponent],
     imports: [
         CommonModule,
+        I18nModule,
         FormsModule,
         BaseChartDirective,
         MatButtonModule,

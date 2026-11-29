@@ -10,11 +10,11 @@
         <div class="datamodel-create__items">
             <div class="datamodel-create__items-left">
                 <mat-form-field appearance="fill">
-                    <mat-label>Name</mat-label>
+                    <mat-label>{{ 'Name' | t }}</mat-label>
                     <input matInput formControlName="name" required />
                 </mat-form-field>
                 <mat-form-field appearance="fill">
-                    <mat-label>Description</mat-label>
+                    <mat-label>{{ 'Description' | t }}</mat-label>
                     <input matInput formControlName="description" required />
                 </mat-form-field>
             </div>
@@ -27,11 +27,11 @@
                         (click)="onCodeToggleClick()"
                     >
                         <mat-icon>code</mat-icon>
-                        Code based
+                        {{ 'Code based' | t }}
                     </mat-button-toggle>
                     <mat-button-toggle value="ui" (click)="onUiToggleClick()">
                         <mat-icon>table_rows</mat-icon>
-                        UI based
+                        {{ 'UI based' | t }}
                     </mat-button-toggle>
                 </mat-button-toggle-group>
 
@@ -45,7 +45,7 @@
                 }
                 @if (mode === 'ui') {
                     <div>
-                        <h1>Dynamic JSON Schema Builder</h1>
+                        <h1>{{ 'Dynamic JSON Schema Builder' | t }}</h1>
 
                         <app-schema-node-editor
                             [field]="root"
@@ -58,11 +58,11 @@
                             (click)="generateSchema()"
                             class="mt-4"
                         >
-                            Generate Schema
+                            {{ 'Generate Schema' | t }}
                         </button>
 
                         <mat-card class="mt-4">
-                            <h3>Generated Schema:</h3>
+                            <h3>{{ 'Generated Schema:' | t }}</h3>
                             <pre>{{ schemaOutput | json }}</pre>
                         </mat-card>
                     </div>
@@ -78,7 +78,7 @@
             color="warn"
             (click)="cancel()"
         >
-            Cancel
+            {{ 'Cancel' | t }}
         </button>
 
         <button
@@ -88,7 +88,7 @@
             (click)="saveDatamodel()"
             [disabled]="!datamodelFormGroup.valid"
         >
-            Save
+            {{ 'Save' | t }}
         </button>
     </div>
 </div>

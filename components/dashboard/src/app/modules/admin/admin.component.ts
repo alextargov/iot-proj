@@ -9,6 +9,7 @@ import {
 } from '../../shared/graphql/generated';
 import { ConfirmDialogService } from '../../shared/components/confirm-dialog/confirm-dialog.service';
 import { ToastrService } from '../../shared/services/toastr/toastr.service';
+import { AuthService } from '../../shared/services/auth/auth.service';
 
 @Component({
     selector: 'app-admin',
@@ -17,8 +18,8 @@ import { ToastrService } from '../../shared/services/toastr/toastr.service';
     standalone: false,
 })
 export class AdminComponent implements OnInit, AfterViewInit {
-    @ViewChild(MatPaginator) userPaginator!: MatPaginator;
-    @ViewChild(MatSort) userSort!: MatSort;
+    @ViewChild(MatPaginator) set userPaginator(paginator: MatPaginator) { this.usersDataSource.paginator = paginator; }
+    @ViewChild(MatSort) set userSort(sort: MatSort) { this.usersDataSource.sort = sort; }
 
     usersDataSource = new MatTableDataSource<AdminUser>([]);
     organizations: OrganizationInfoFragment[] = [];
@@ -36,22 +37,32 @@ export class AdminComponent implements OnInit, AfterViewInit {
         private admin: AdminService,
         private cdr: ChangeDetectorRef,
         private confirm: ConfirmDialogService,
-        private toast: ToastrService
+        private toast: ToastrService,
+        private auth: AuthService
     ) {}
 
     ngOnInit(): void {
-        this.loadUsers();
+        if (this.canManageUsers) this.loadUsers();
+        else this.loadingUsers = false;
         this.loadOrgs();
     }
 
+    get canManageUsers(): boolean { return this.auth.hasGlobalRole('ADMIN'); }
+    get canViewAudit(): boolean { return this.auth.hasRole('ADMIN'); }
+    get canCreateOrg(): boolean { return this.auth.hasGlobalRole('OPERATOR'); }
+    canManageOrg(org: OrganizationInfoFragment): boolean {
+        const userId = this.auth.getCurrentUser()?.userId;
+        return this.auth.hasRole('OPERATOR') && (org.ownerUserId === userId || org.members.some(m => m.userId === userId && m.role === Role.Admin));
+    }
+
     ngAfterViewInit(): void {
-        this.usersDataSource.paginator = this.userPaginator;
-        this.usersDataSource.sort = this.userSort;
+        // ViewChild setters wire controls when asynchronous user loading completes.
     }
 
     // ---- Users ----
 
     loadUsers(): void {
+        if (!this.canManageUsers) return;
         this.loadingUsers = true;
         this.admin.listUsers().subscribe({
             next: (users) => {
@@ -75,13 +86,14 @@ export class AdminComponent implements OnInit, AfterViewInit {
     }
 
     changeUserRole(user: AdminUser, role: Role): void {
-        if (user.role === role) {
+        if (!this.canManageUsers || user.role === role) {
             return;
         }
         this.confirm
             .open({
                 title: 'Change user role?',
-                message: `Change ${user.username}'s role from ${user.role} to ${role}? This takes effect immediately.`,
+                message: 'Change {name}\'s role from {from} to {to}? This takes effect immediately.',
+                messageParams: { name: user.username, from: user.role, to: role },
                 confirmText: 'Change role',
             })
             .subscribe((confirmed) => {
@@ -95,7 +107,7 @@ export class AdminComponent implements OnInit, AfterViewInit {
                     next: (updated) => {
                         if (updated) {
                             user.role = updated;
-                            this.toast.showSuccess(`Role updated to ${updated}`);
+                            this.toast.showSuccess('Role updated to {role}', undefined, { role: updated });
                         }
                         this.cdr.detectChanges();
                     },
@@ -126,6 +138,7 @@ export class AdminComponent implements OnInit, AfterViewInit {
     }
 
     createOrg(): void {
+        if (!this.canCreateOrg) return;
         const name = this.newOrgName.trim();
         if (!name) {
             return;
@@ -144,10 +157,12 @@ export class AdminComponent implements OnInit, AfterViewInit {
     }
 
     deleteOrg(org: OrganizationInfoFragment): void {
+        if (!this.canManageOrg(org)) return;
         this.confirm
             .confirmDelete(org.name, {
                 title: 'Delete organization?',
-                message: `"${org.name}" and its membership assignments will be permanently removed.`,
+                message: '"{name}" and its membership assignments will be permanently removed.',
+                messageParams: { name: org.name },
             })
             .subscribe((confirmed) => {
                 if (!confirmed) {
@@ -168,6 +183,7 @@ export class AdminComponent implements OnInit, AfterViewInit {
     }
 
     addMember(org: OrganizationInfoFragment): void {
+        if (!this.canManageOrg(org)) return;
         const userId = (this.memberUserId[org.id] || '').trim();
         const role = this.memberRole[org.id] || Role.Viewer;
         if (!userId) {
@@ -187,10 +203,12 @@ export class AdminComponent implements OnInit, AfterViewInit {
     }
 
     changeMemberRole(org: OrganizationInfoFragment, userId: string, role: Role): void {
+        if (!this.canManageOrg(org)) return;
         this.confirm
             .open({
                 title: 'Change member role?',
-                message: `Update this member's role to ${role}? This takes effect immediately.`,
+                message: 'Update this member\'s role to {role}? This takes effect immediately.',
+                messageParams: { role },
                 confirmText: 'Change role',
             })
             .subscribe((confirmed) => {
@@ -214,6 +232,7 @@ export class AdminComponent implements OnInit, AfterViewInit {
     }
 
     removeMember(org: OrganizationInfoFragment, userId: string): void {
+        if (!this.canManageOrg(org)) return;
         this.confirm
             .open({
                 title: 'Remove member?',

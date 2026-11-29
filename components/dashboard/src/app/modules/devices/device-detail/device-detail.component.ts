@@ -145,11 +145,11 @@ export class DeviceDetailComponent implements OnInit, OnDestroy {
                     if (device) {
                         this.device = device;
                     }
-                    this.toast.showSuccess(`${label} command sent`);
+                    this.toast.showSuccess(op === OperationType.TurnOn ? 'Turn-on command sent' : 'Turn-off command sent');
                 },
                 error: (err) => {
                     console.error(`Failed to ${label.toLowerCase()} device:`, err);
-                    this.toast.showError(`Failed to send ${label.toLowerCase()} command`);
+                    this.toast.showError(op === OperationType.TurnOn ? 'Failed to send turn-on command' : 'Failed to send turn-off command');
                 },
             });
     }

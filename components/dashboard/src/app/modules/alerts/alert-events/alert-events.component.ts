@@ -207,7 +207,7 @@ export class AlertEventsComponent implements OnInit, AfterViewInit {
                     });
                     this.selection.clear();
                     this.toast.showSuccess(
-                        `${selected.length} event(s) acknowledged`
+                        '{count} event(s) acknowledged', undefined, { count: selected.length }
                     );
                 },
                 error: (err) => {

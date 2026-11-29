@@ -1,5 +1,5 @@
 <div class="rule-form-container">
-    <h1>{{ editingId ? 'Edit' : 'Create' }} Automation Rule</h1>
+    <h1>{{ (editingId ? 'Edit Automation Rule' : 'Create Automation Rule') | t }}</h1>
 
     <form [formGroup]="form" (ngSubmit)="save()">
         <div class="rule-summary" role="note">
@@ -10,38 +10,38 @@
         <mat-card class="section">
             <mat-card-content>
                 <mat-form-field appearance="outline" class="full">
-                    <mat-label>Name</mat-label>
+                    <mat-label>{{ 'Name' | t }}</mat-label>
                     <input matInput formControlName="name" />
                     @if (form.get('name')?.hasError('required')) {
-                        <mat-error>Name is required.</mat-error>
+                        <mat-error>{{ 'Name is required.' | t }}</mat-error>
                     }
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="full">
-                    <mat-label>Description</mat-label>
+                    <mat-label>{{ 'Description' | t }}</mat-label>
                     <input matInput formControlName="description" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="full">
-                    <mat-label>Device</mat-label>
+                    <mat-label>{{ 'Device' | t }}</mat-label>
                     <mat-select formControlName="deviceId" [disabled]="!!editingId">
                         <mat-option *ngFor="let d of devices" [value]="d.id">
                             {{ d.name }}
                         </mat-option>
                     </mat-select>
                     @if (form.get('deviceId')?.hasError('required')) {
-                        <mat-error>Select a device.</mat-error>
+                        <mat-error>{{ 'Select a device.' | t }}</mat-error>
                     }
                 </mat-form-field>
 
                 <mat-form-field appearance="outline">
-                    <mat-label>Cooldown (seconds)</mat-label>
+                    <mat-label>{{ 'Cooldown (seconds)' | t }}</mat-label>
                     <input matInput type="number" formControlName="cooldownSeconds" />
                     @if (form.get('cooldownSeconds')?.hasError('required')) {
-                        <mat-error>Cooldown is required.</mat-error>
+                        <mat-error>{{ 'Cooldown is required.' | t }}</mat-error>
                     }
                     @if (form.get('cooldownSeconds')?.hasError('min')) {
-                        <mat-error>Cooldown cannot be negative.</mat-error>
+                        <mat-error>{{ 'Cooldown cannot be negative.' | t }}</mat-error>
                     }
                 </mat-form-field>
             </mat-card-content>
@@ -50,8 +50,8 @@
         <!-- Conditions (WHEN) -->
         <mat-card class="section">
             <mat-card-header>
-                <mat-card-title>When</mat-card-title>
-                <span class="hint">Groups are OR'd; conditions in a group are AND'd.</span>
+                <mat-card-title>{{ 'When' | t }}</mat-card-title>
+                <span class="hint">{{ 'Groups are OR\'d; conditions in a group are AND\'d.' | t }}</span>
             </mat-card-header>
             <mat-card-content>
                 <div formArrayName="groups">
@@ -61,16 +61,16 @@
                         [formGroupName]="gi"
                     >
                         <div class="group-header">
-                            <span class="or-label" *ngIf="gi > 0">OR</span>
-                            <span class="group-title">Group {{ gi + 1 }}</span>
+                            <span class="or-label" *ngIf="gi > 0">{{ 'OR' | t }}</span>
+                            <span class="group-title">{{ 'Group' | t }} {{ gi + 1 }}</span>
                             <button
                                 mat-icon-button
                                 type="button"
                                 color="warn"
                                 (click)="removeGroup(gi)"
                                 [disabled]="groups.length === 1"
-                                matTooltip="Remove group"
-                                aria-label="Remove condition group"
+                                [matTooltip]="'Remove group' | t"
+                                [attr.aria-label]="'Remove condition group' | t"
                             >
                                 <mat-icon>close</mat-icon>
                             </button>
@@ -82,9 +82,9 @@
                                 *ngFor="let cond of conditions(gi).controls; let ci = index"
                                 [formGroupName]="ci"
                             >
-                                <span class="and-label" *ngIf="ci > 0">AND</span>
+                                <span class="and-label" *ngIf="ci > 0">{{ 'AND' | t }}</span>
                                 <mat-form-field appearance="outline">
-                                    <mat-label>Metric</mat-label>
+                                    <mat-label>{{ 'Metric' | t }}</mat-label>
                                     <input
                                         matInput
                                         formControlName="metricName"
@@ -96,11 +96,11 @@
                                         }
                                     </mat-autocomplete>
                                     @if (cond.get('metricName')?.hasError('required')) {
-                                        <mat-error>Metric is required.</mat-error>
+                                        <mat-error>{{ 'Metric is required.' | t }}</mat-error>
                                     }
                                 </mat-form-field>
                                 <mat-form-field appearance="outline">
-                                    <mat-label>Operator</mat-label>
+                                    <mat-label>{{ 'Operator' | t }}</mat-label>
                                     <mat-select formControlName="operator">
                                         <mat-option
                                             *ngFor="let op of operators"
@@ -110,7 +110,7 @@
                                     </mat-select>
                                 </mat-form-field>
                                 <mat-form-field appearance="outline">
-                                    <mat-label>Threshold</mat-label>
+                                    <mat-label>{{ 'Threshold' | t }}</mat-label>
                                     <input
                                         matInput
                                         type="number"
@@ -123,8 +123,8 @@
                                     color="warn"
                                     (click)="removeCondition(gi, ci)"
                                     [disabled]="conditions(gi).length === 1"
-                                    matTooltip="Remove condition"
-                                    aria-label="Remove condition"
+                                    [matTooltip]="'Remove condition' | t"
+                                    [attr.aria-label]="'Remove condition' | t"
                                 >
                                     <mat-icon>remove_circle_outline</mat-icon>
                                 </button>
@@ -136,13 +136,13 @@
                             type="button"
                             (click)="addCondition(gi)"
                         >
-                            <mat-icon>add</mat-icon> Add condition
+                            <mat-icon>add</mat-icon> {{ 'Add condition' | t }}
                         </button>
                     </div>
                 </div>
 
                 <button mat-stroked-button type="button" (click)="addGroup()">
-                    <mat-icon>add</mat-icon> Add OR group
+                    <mat-icon>add</mat-icon> {{ 'Add OR group' | t }}
                 </button>
 
                 <!-- Test against recent metrics -->
@@ -154,19 +154,19 @@
                         [disabled]="testing || !form.get('deviceId')?.value"
                     >
                         <mat-icon>science</mat-icon>
-                        Test against recent metrics
+                        {{ 'Test against recent metrics' | t }}
                     </button>
 
                     @if (testing) {
                         <span class="test-status">
-                            <mat-spinner diameter="18"></mat-spinner> Evaluating…
+                            <mat-spinner diameter="18"></mat-spinner> {{ 'Evaluating…' | t }}
                         </span>
                     }
 
                     @if (testError) {
                         <div class="test-result test-result--error">
                             <mat-icon>error_outline</mat-icon>
-                            <span>{{ testError }}</span>
+                            <span>{{ testError | t }}</span>
                         </div>
                     }
 
@@ -174,7 +174,7 @@
                         @if (testResult.empty) {
                             <div class="test-result test-result--neutral">
                                 <mat-icon>info</mat-icon>
-                                <span>Add at least one condition to test.</span>
+                                <span>{{ 'Add at least one condition to test.' | t }}</span>
                             </div>
                         } @else {
                             <div
@@ -184,15 +184,15 @@
                             >
                                 <mat-icon>{{ testResult.wouldFire ? 'bolt' : 'block' }}</mat-icon>
                                 <span>
-                                    {{ testResult.wouldFire
+                                    {{ (testResult.wouldFire
                                         ? 'This rule WOULD TRIGGER against the latest metrics.'
-                                        : 'This rule would not trigger against the latest metrics.' }}
+                                        : 'This rule would not trigger against the latest metrics.') | t }}
                                 </span>
                             </div>
 
                             @if (testResult.hasMissing) {
                                 <p class="test-note">
-                                    Some metrics have no recent data — those conditions can't match.
+                                    {{ 'Some metrics have no recent data — those conditions can\'t match.' | t }}
                                 </p>
                             }
 
@@ -200,8 +200,8 @@
                                 @for (group of testResult.groups; track $index; let gi = $index) {
                                     <div class="test-group" [class.test-group--matched]="group.matched">
                                         <div class="test-group-head">
-                                            Group {{ gi + 1 }}
-                                            <span class="test-badge">{{ group.matched ? 'match' : 'no match' }}</span>
+                                            {{ 'Group' | t }} {{ gi + 1 }}
+                                            <span class="test-badge">{{ (group.matched ? 'match' : 'no match') | t }}</span>
                                         </div>
                                         <ul>
                                             @for (c of group.conditions; track $index) {
@@ -211,9 +211,9 @@
                                                         {{ c.metricName }} {{ operatorSymbol(c.operator) }} {{ c.threshold }}
                                                         <span class="cond-actual">
                                                             @if (c.missing) {
-                                                                (no recent data)
+                                                                {{ '(no recent data)' | t }}
                                                             } @else {
-                                                                (latest: {{ c.actual }})
+                                                                {{ '(latest:' | t }} {{ c.actual }})
                                                             }
                                                         </span>
                                                     </span>
@@ -232,8 +232,8 @@
         <!-- Actions (THEN) -->
         <mat-card class="section">
             <mat-card-header>
-                <mat-card-title>Then</mat-card-title>
-                <span class="hint">Actions run in order. Use Delay to wait between steps.</span>
+                <mat-card-title>{{ 'Then' | t }}</mat-card-title>
+                <span class="hint">{{ 'Actions run in order. Use Delay to wait between steps.' | t }}</span>
             </mat-card-header>
             <mat-card-content>
                 <div formArrayName="actions">
@@ -244,12 +244,12 @@
                     >
                         <span class="seq">{{ ai + 1 }}</span>
                         <mat-form-field appearance="outline">
-                            <mat-label>Type</mat-label>
+                            <mat-label>{{ 'Type' | t }}</mat-label>
                             <mat-select formControlName="type">
                                 <mat-option
                                     *ngFor="let t of actionTypes"
                                     [value]="t"
-                                    >{{ t }}</mat-option
+                                    >{{ t | t }}</mat-option
                                 >
                             </mat-select>
                         </mat-form-field>
@@ -258,19 +258,19 @@
                             *ngIf="action.get('type')?.value === RuleActionType.DeviceOperation"
                         >
                             <mat-form-field appearance="outline">
-                                <mat-label>Operation</mat-label>
+                                <mat-label>{{ 'Operation' | t }}</mat-label>
                                 <mat-select formControlName="operation">
                                     <mat-option
                                         *ngFor="let o of operations"
                                         [value]="o"
-                                        >{{ o }}</mat-option
+                                        >{{ o | t }}</mat-option
                                     >
                                 </mat-select>
                             </mat-form-field>
                             <mat-form-field appearance="outline">
-                                <mat-label>Target device (optional)</mat-label>
+                                <mat-label>{{ 'Target device (optional)' | t }}</mat-label>
                                 <mat-select formControlName="targetDeviceId">
-                                    <mat-option [value]="''">Rule's device</mat-option>
+                                    <mat-option [value]="''">{{ 'Rule\'s device' | t }}</mat-option>
                                     <mat-option
                                         *ngFor="let d of devices"
                                         [value]="d.id"
@@ -285,42 +285,42 @@
                         >
                             <div class="notification-config">
                                 <mat-form-field appearance="outline" class="channel-field">
-                                    <mat-label>Channel</mat-label>
+                                    <mat-label>{{ 'Channel' | t }}</mat-label>
                                     <mat-select
                                         formControlName="notificationType"
                                         (selectionChange)="onChannelChange(ai)"
                                     >
-                                        <mat-option value="email">email</mat-option>
-                                        <mat-option value="webhook">webhook</mat-option>
+                                        <mat-option value="email">{{ 'email' | t }}</mat-option>
+                                        <mat-option value="webhook">{{ 'webhook' | t }}</mat-option>
                                     </mat-select>
                                 </mat-form-field>
 
                                 @if (action.get('notificationType')?.value === 'email') {
                                     <mat-form-field appearance="outline" class="grow">
-                                        <mat-label>Recipients</mat-label>
-                                        <mat-chip-grid #ruleChipGrid aria-label="Email recipients">
+                                        <mat-label>{{ 'Recipients' | t }}</mat-label>
+                                        <mat-chip-grid #ruleChipGrid [attr.aria-label]="'Email recipients' | t">
                                             @for (email of action.get('recipients')?.value ?? []; track email) {
                                                 <mat-chip-row (removed)="removeRecipient(ai, email)">
                                                     {{ email }}
-                                                    <button matChipRemove [attr.aria-label]="'Remove ' + email">
+                                                    <button matChipRemove [attr.aria-label]="('Remove' | t) + ' ' + email">
                                                         <mat-icon>cancel</mat-icon>
                                                     </button>
                                                 </mat-chip-row>
                                             }
                                             <input
-                                                placeholder="Add email…"
+                                                [placeholder]="'Add email…' | t"
                                                 [matChipInputFor]="ruleChipGrid"
                                                 [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
                                                 (matChipInputTokenEnd)="addRecipient(ai, $event)"
                                             />
                                         </mat-chip-grid>
-                                        <mat-hint>Press Enter or comma to add.</mat-hint>
+                                        <mat-hint>{{ 'Press Enter or comma to add.' | t }}</mat-hint>
                                     </mat-form-field>
                                 }
 
                                 @if (action.get('notificationType')?.value === 'webhook') {
                                     <mat-form-field appearance="outline" class="grow">
-                                        <mat-label>Webhook URL</mat-label>
+                                        <mat-label>{{ 'Webhook URL' | t }}</mat-label>
                                         <input
                                             matInput
                                             formControlName="url"
@@ -328,7 +328,7 @@
                                             (input)="onWebhookUrlChange(ai)"
                                         />
                                         @if (action.get('url')?.value && !isValidHttpUrl(action.get('url')?.value)) {
-                                            <mat-error>Enter a valid http(s) URL.</mat-error>
+                                            <mat-error>{{ 'Enter a valid http(s) URL.' | t }}</mat-error>
                                         }
                                     </mat-form-field>
                                 }
@@ -340,20 +340,20 @@
                                     (click)="toggleAdvanced(ai)"
                                 >
                                     <mat-icon>{{ action.get('showAdvanced')?.value ? 'expand_less' : 'expand_more' }}</mat-icon>
-                                    Advanced (raw JSON)
+                                    {{ 'Advanced (raw JSON)' | t }}
                                 </button>
 
                                 @if (action.get('showAdvanced')?.value) {
                                     <mat-form-field appearance="outline" class="grow">
-                                        <mat-label>Config (JSON)</mat-label>
+                                        <mat-label>{{ 'Config (JSON)' | t }}</mat-label>
                                         <input
                                             matInput
                                             formControlName="notificationConfig"
                                             (input)="onRawConfigChange(ai)"
                                         />
-                                        <mat-hint>Editing here overrides the structured fields.</mat-hint>
+                                        <mat-hint>{{ 'Editing here overrides the structured fields.' | t }}</mat-hint>
                                         @if (action.get('notificationConfig')?.hasError('json')) {
-                                            <mat-error>Enter valid JSON.</mat-error>
+                                            <mat-error>{{ 'Enter valid JSON.' | t }}</mat-error>
                                         }
                                     </mat-form-field>
                                 }
@@ -364,7 +364,7 @@
                             *ngIf="action.get('type')?.value === RuleActionType.Delay"
                         >
                             <mat-form-field appearance="outline">
-                                <mat-label>Delay (seconds)</mat-label>
+                                <mat-label>{{ 'Delay (seconds)' | t }}</mat-label>
                                 <input
                                     matInput
                                     type="number"
@@ -377,12 +377,12 @@
                             *ngIf="action.get('type')?.value === RuleActionType.Integration"
                         >
                             <mat-form-field appearance="outline" class="grow">
-                                <mat-label>Integration</mat-label>
+                                <mat-label>{{ 'Integration' | t }}</mat-label>
                                 <mat-select formControlName="integrationId">
                                     <mat-option
                                         *ngFor="let i of integrations"
                                         [value]="i.id"
-                                        >{{ i.name }} ({{ i.type }})</mat-option
+                                        >{{ i.name }} ({{ i.type | t }})</mat-option
                                     >
                                 </mat-select>
                             </mat-form-field>
@@ -394,8 +394,8 @@
                             type="button"
                             (click)="moveAction(ai, -1)"
                             [disabled]="ai === 0"
-                            matTooltip="Move up"
-                            aria-label="Move action up"
+                            [matTooltip]="'Move up' | t"
+                            [attr.aria-label]="'Move action up' | t"
                         >
                             <mat-icon>arrow_upward</mat-icon>
                         </button>
@@ -404,8 +404,8 @@
                             type="button"
                             (click)="moveAction(ai, 1)"
                             [disabled]="ai === actions.length - 1"
-                            matTooltip="Move down"
-                            aria-label="Move action down"
+                            [matTooltip]="'Move down' | t"
+                            [attr.aria-label]="'Move action down' | t"
                         >
                             <mat-icon>arrow_downward</mat-icon>
                         </button>
@@ -414,8 +414,8 @@
                             type="button"
                             color="warn"
                             (click)="removeAction(ai)"
-                            matTooltip="Remove action"
-                            aria-label="Remove action"
+                            [matTooltip]="'Remove action' | t"
+                            [attr.aria-label]="'Remove action' | t"
                         >
                             <mat-icon>delete</mat-icon>
                         </button>
@@ -423,20 +423,20 @@
                 </div>
 
                 <button mat-stroked-button type="button" (click)="addAction()">
-                    <mat-icon>add</mat-icon> Add action
+                    <mat-icon>add</mat-icon> {{ 'Add action' | t }}
                 </button>
             </mat-card-content>
         </mat-card>
 
         <div class="form-actions">
-            <button mat-button type="button" (click)="cancel()">Cancel</button>
+            <button mat-button type="button" (click)="cancel()">{{ 'Cancel' | t }}</button>
             <button
                 mat-raised-button
                 color="primary"
                 type="submit"
                 [disabled]="saving || form.invalid"
             >
-                {{ editingId ? 'Save' : 'Create' }}
+                {{ (editingId ? 'Save' : 'Create') | t }}
             </button>
         </div>
     </form>

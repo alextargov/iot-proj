@@ -21,10 +21,12 @@ import { LoadingStateComponent } from './loading-state/loading-state.component';
 import { ErrorStateComponent } from './error-state/error-state.component';
 import { ConnectionStatusComponent } from './connection-status/connection-status.component';
 import { SkeletonComponent } from './skeleton/skeleton.component';
+import { I18nModule } from '../i18n/i18n.module';
 
 @NgModule({
     imports: [
         CommonModule,
+        I18nModule,
         FormsModule,
         MatIconModule,
         MatToolbarModule,

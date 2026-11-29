@@ -1,5 +1,7 @@
 import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
-import { Component } from '@angular/core';
+import { Component, HostListener, Inject } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import { NavigationEnd, Router } from '@angular/router';
 import { UntilDestroy, untilDestroyed } from '@ngneat/until-destroy';
 import { delay, filter, map } from 'rxjs';
@@ -16,6 +18,10 @@ import { TemplatePickerDialogComponent } from './shared/components/template-pick
 import { DashboardTemplate } from './shared/templates/dashboard-templates';
 import { concat } from 'rxjs';
 import { toArray } from 'rxjs/operators';
+import { I18nService, AppLocale } from './shared/i18n/i18n.service';
+import { WorkspaceService } from './shared/services/workspace/workspace.service';
+import { WorkspaceContextService, ActiveWorkspace } from './shared/services/workspace/workspace-context.service';
+import { NgModel } from '@angular/forms';
 
 @UntilDestroy()
 @Component({
@@ -32,6 +38,9 @@ export class AppComponent {
     public dashboardLayouts: DashboardLayoutInfoFragment[] = [];
     public isDashboardsExpanded: boolean = false;
     public currentDashboardId: string | null = null;
+    public workspaces: ActiveWorkspace[] = [];
+    public workspaceLoading = false;
+    public workspaceError = false;
 
     /** True on small viewports — sidebar becomes a slide-in overlay. */
     public isHandset = false;
@@ -49,7 +58,12 @@ export class AppComponent {
         private dialog: MatDialog,
         private themeService: ThemeService,
         private confirm: ConfirmDialogService,
-        private toast: ToastrService
+        private toast: ToastrService,
+        public i18n: I18nService,
+        public workspaceContext: WorkspaceContextService,
+        private workspaceService: WorkspaceService,
+        private pageTitle: Title,
+        @Inject(DOCUMENT) private document: Document
     ) {}
 
     public get theme(): ThemeMode {
@@ -64,6 +78,59 @@ export class AppComponent {
         this.sidebarOpen = !this.sidebarOpen;
     }
 
+    @HostListener('document:keydown.escape')
+    public dismissNavigation(): void {
+        if (this.isHandset && this.sidebarOpen) {
+            this.sidebarOpen = false;
+            this.document.querySelector<HTMLButtonElement>('.app__menu-toggle')?.focus();
+        }
+    }
+
+    public setLocale(locale: AppLocale): void { this.i18n.setLocale(locale); }
+    public async selectWorkspace(id: string, selection?: NgModel): Promise<void> {
+        if (id === this.workspaceContext.active?.id) return;
+        this.workspaceLoading = true;
+        try { await this.workspaceService.select(id); }
+        catch { this.workspaceError = true; }
+        finally {
+            this.workspaceLoading = false;
+            // A cancelled navigation leaves the model unchanged, so explicitly
+            // restore the select's view value rather than showing the rejected id.
+            selection?.control.setValue(this.workspaceContext.id, { emitEvent: false });
+        }
+    }
+    public loadWorkspaces(): void {
+        const userId = this.authService.getCurrentUser()?.userId;
+        if (!userId) return;
+        this.workspaceLoading = true; this.workspaceError = false;
+        this.workspaceService.load(userId).pipe(untilDestroyed(this)).subscribe({
+            next: workspaces => {
+                this.workspaces = workspaces; this.workspaceLoading = false; this.refreshUser(); this.loadDashboardLayouts();
+                void this.workspaceService.retryNavigation();
+            },
+            error: () => { this.workspaceError = true; this.workspaceLoading = false; },
+        });
+    }
+
+    public skipToMainContent(): void {
+        const target = this.document.getElementById('main-content');
+        if (target) {
+            target.setAttribute('tabindex', '-1');
+            target.focus();
+        }
+    }
+
+    private updatePageTitle(focus = false): void {
+        const path = this.router.url.split('?')[0].split('/').filter(Boolean);
+        const titles: Record<string, string> = { home: 'Home', dashboard: 'Dashboards', devices: 'Devices', widgets: 'Widgets', datamodel: 'Data model', profile: 'Profile', alerts: 'Alerts', rules: 'Rules', integrations: 'Integrations', admin: 'Administration', login: 'Login', groups: 'Device groups', simulators: 'Device simulators', discovery: 'Discovery candidates' };
+        const source = titles[path[0] === 'device-tools' ? path[1] : path[0]] ?? 'IoT Platform';
+        this.pageTitle.setTitle(`${this.i18n.translate(source)} · IoT Platform`);
+        if (focus) requestAnimationFrame(() => {
+            const target = this.document.querySelector<HTMLElement>('#main-content h1') ?? this.document.querySelector<HTMLElement>('#main-content');
+            if (target) { target.setAttribute('tabindex', '-1'); target.focus({ preventScroll: true }); }
+        });
+    }
+
     public closeSidebarOnHandset(): void {
         if (this.isHandset) {
             this.sidebarOpen = false;
@@ -71,11 +138,14 @@ export class AppComponent {
     }
 
     ngOnInit(): void {
+        this.workspaceService.workspaces$.pipe(untilDestroyed(this)).subscribe(workspaces => this.workspaces = workspaces);
+        this.workspaceService.invalidated$.pipe(untilDestroyed(this)).subscribe(() => this.loadWorkspaces());
+        this.workspaceService.loadError$.pipe(untilDestroyed(this)).subscribe(error => this.workspaceError = error);
         this.isLoggedIn = this.authService.isLoggedIn();
         this.refreshUser();
 
         if (this.isLoggedIn) {
-            this.loadDashboardLayouts();
+            this.loadWorkspaces();
         }
 
         this.eventBusService.on('onLoginChange').subscribe({
@@ -83,12 +153,15 @@ export class AppComponent {
                 this.isLoggedIn = this.authService.isLoggedIn();
                 this.refreshUser();
                 if (this.isLoggedIn) {
-                    this.loadDashboardLayouts();
+                    this.loadWorkspaces();
                 } else {
                     this.dashboardLayouts = [];
                 }
             },
         });
+
+        this.i18n.locale$.pipe(untilDestroyed(this)).subscribe(() => this.updatePageTitle());
+        this.workspaceContext.active$.pipe(untilDestroyed(this)).subscribe(() => this.refreshUser());
 
         // Listen for dashboard changes
         this.eventBusService.on('onDashboardChange').subscribe({
@@ -107,7 +180,7 @@ export class AppComponent {
 
     private refreshUser(): void {
         this.currentUsername = this.authService.getCurrentUsername();
-        this.currentUserRole = this.authService.getCurrentUserRole();
+        this.currentUserRole = this.workspaceContext.active?.role ?? null;
     }
 
     /** Whether the current user may perform write operations (OPERATOR+). */
@@ -117,7 +190,7 @@ export class AppComponent {
 
     /** Whether the current user is an ADMIN (gates the Admin nav entry). */
     public get isAdmin(): boolean {
-        return this.authService.hasRole('ADMIN');
+        return this.authService.hasRole('ADMIN') || this.authService.hasGlobalRole('ADMIN');
     }
 
     private loadDashboardLayouts(): void {
@@ -254,7 +327,7 @@ export class AppComponent {
                     ...l,
                     isDefault: l.id === layout.id,
                 }));
-                this.toast.showSuccess(`"${layout.name}" is now the default dashboard`);
+                this.toast.showSuccess('"{name}" is now the default dashboard', undefined, { name: layout.name });
             },
             error: (err) => {
                 console.error('Failed to set default:', err);
@@ -272,7 +345,8 @@ export class AppComponent {
         this.confirm
             .confirmDelete(layout.name, {
                 title: 'Delete dashboard?',
-                message: `This permanently deletes "${layout.name}" and its widget layout. This action cannot be undone.`,
+                message: 'This permanently deletes "{name}" and its widget layout. This action cannot be undone.',
+                messageParams: { name: layout.name },
             })
             .subscribe((confirmed) => {
                 if (!confirmed) {
@@ -321,6 +395,7 @@ export class AppComponent {
             .subscribe(() => {
                 // Auto-dismiss the overlay sidebar after navigating on mobile.
                 this.closeSidebarOnHandset();
+                this.updatePageTitle(true);
             });
     }
 
@@ -330,6 +405,9 @@ export class AppComponent {
 
     public onLogoutClick(): void {
         this.authService.logout();
+        this.workspaceService.clear();
+        this.workspaces = [];
         this.eventBusService.emit('onLoginChange', {});
+        this.router.navigate(['/login']);
     }
 }

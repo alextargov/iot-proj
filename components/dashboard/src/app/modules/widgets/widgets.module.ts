@@ -8,6 +8,7 @@ import { WidgetsComponent } from './widget-list/widgets.component';
 import { WidgetsRoutingModule } from './widgets-routing.module';
 import { WidgetCreateComponent } from './widget-create/widget-create.component';
 import { WidgetDetailsComponent } from './widget-details/widget-details.component';
+import { WidgetExecutionsComponent } from './widget-executions/widget-executions.component';
 
 import 'blockly/blocks';
 import { BlocklyModule } from '../../shared/blockly';
@@ -24,6 +25,7 @@ import { WidgetTemplateSelectorComponent } from './widget-create/components/widg
         WidgetsComponent,
         WidgetCreateComponent,
         WidgetDetailsComponent,
+        WidgetExecutionsComponent,
         WidgetDeleteComponent,
         // Widget create sub-components
         WidgetScheduleFormComponent,

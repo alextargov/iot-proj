@@ -1,35 +1,35 @@
 <div class="widget-delete__content">
-    <h1 mat-dialog-title>Delete widget "{{ widget.name }}"?</h1>
+    <h1 mat-dialog-title>{{ 'Delete widget?' | t }} — {{ widget.name }}</h1>
     <div mat-dialog-content>
         <p class="widget-delete__warning">
             <mat-icon color="warn">warning</mat-icon>
-            This permanently deletes <strong>{{ widget.name }}</strong>, including
-            its logic and schedule. This action cannot be undone.
+            <strong>{{ widget.name }}</strong>:
+            {{ 'Its logic and schedule will be permanently deleted. This action cannot be undone.' | t }}
         </p>
 
         <p class="widget-delete__prompt">
-            Type <strong>{{ widget.name }}</strong> to confirm:
+            {{ 'Type the name to confirm:' | t }} <strong>{{ widget.name }}</strong>
         </p>
         <mat-form-field appearance="outline" class="widget-delete__field">
             <input
                 matInput
                 [(ngModel)]="confirmName"
                 (keyup.enter)="delete()"
-                placeholder="Widget name"
-                aria-label="Type the widget name to confirm deletion"
+                [placeholder]="'Widget name' | t"
+                [attr.aria-label]="'Type the widget name to confirm deletion' | t"
                 autocomplete="off"
             />
         </mat-form-field>
     </div>
     <div mat-dialog-actions align="end">
-        <button mat-button (click)="close()">Cancel</button>
+        <button mat-button (click)="close()">{{ 'Cancel' | t }}</button>
         <button
             mat-raised-button
             color="warn"
             [disabled]="!nameMatches"
             (click)="delete()"
         >
-            Delete widget
+            {{ 'Delete widget' | t }}
         </button>
     </div>
 </div>

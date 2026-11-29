@@ -1,23 +1,26 @@
 <div class="admin-container">
-    <h1>Administration</h1>
+    <h1>{{ 'Administration' | t }}</h1>
 
     <mat-tab-group>
+        @if (canViewAudit) { <mat-tab [label]="'Audit log' | t"><ng-template matTabContent><div class="tab-content"><app-audit-log></app-audit-log></div></ng-template></mat-tab> }
         <!-- Users tab -->
-        <mat-tab label="Users">
+        @if (canManageUsers) {
+        <mat-tab [label]="'Users' | t">
             <div class="tab-content">
+                <p>{{ 'User roles are global. Workspace memberships are managed separately.' | t }}</p>
                 <div *ngIf="loadingUsers" class="loading">
                     <mat-spinner diameter="40"></mat-spinner>
                 </div>
 
                 <ng-container *ngIf="!loadingUsers">
                     <mat-form-field appearance="outline" class="admin-search">
-                        <mat-label>Search users</mat-label>
+                        <mat-label>{{ 'Search users' | t }}</mat-label>
                         <mat-icon matPrefix>search</mat-icon>
                         <input
                             matInput
                             (keyup)="applyUserFilter($event)"
-                            placeholder="Username or ID"
-                            aria-label="Search users"
+                            [placeholder]="'Username or ID' | t"
+                            [attr.aria-label]="'Search users' | t"
                         />
                     </mat-form-field>
 
@@ -28,7 +31,7 @@
                         class="admin-table"
                     >
                         <ng-container matColumnDef="username">
-                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Username</th>
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'Username' | t }}</th>
                             <td mat-cell *matCellDef="let u">{{ u.username }}</td>
                         </ng-container>
                         <ng-container matColumnDef="id">
@@ -36,13 +39,14 @@
                             <td mat-cell *matCellDef="let u" class="mono">{{ u.id }}</td>
                         </ng-container>
                         <ng-container matColumnDef="role">
-                            <th mat-header-cell *matHeaderCellDef mat-sort-header>Role</th>
+                            <th mat-header-cell *matHeaderCellDef mat-sort-header>{{ 'Global role' | t }}</th>
                             <td mat-cell *matCellDef="let u">
                                 <mat-select
                                     [value]="u.role"
+                                    [attr.aria-label]="('Role' | t) + ': ' + u.username"
                                     (selectionChange)="changeUserRole(u, $event.value)"
                                 >
-                                    <mat-option *ngFor="let r of roles" [value]="r">{{ r }}</mat-option>
+                                    <mat-option *ngFor="let r of roles" [value]="r">{{ r | t }}</mat-option>
                                 </mat-select>
                             </td>
                         </ng-container>
@@ -52,7 +56,7 @@
 
                         <tr class="mat-row" *matNoDataRow>
                             <td class="mat-cell admin-table__nodata" colspan="3">
-                                No users match your search.
+                                {{ 'No users match your search.' | t }}
                             </td>
                         </tr>
                     </table>
@@ -61,55 +65,60 @@
                         [pageSizeOptions]="[10, 25, 50]"
                         [pageSize]="10"
                         showFirstLastButtons
-                        aria-label="Select page of users"
+                        [attr.aria-label]="'Select page of users' | t"
                     ></mat-paginator>
                 </ng-container>
             </div>
         </mat-tab>
 
         <!-- Organizations tab -->
-        <mat-tab label="Organizations">
+        }
+        <mat-tab [label]="'Organizations' | t">
             <div class="tab-content">
+                @if (canCreateOrg) {
                 <div class="create-org">
                     <mat-form-field appearance="outline">
-                        <mat-label>New organization name</mat-label>
+                        <mat-label>{{ 'New organization name' | t }}</mat-label>
                         <input matInput [(ngModel)]="newOrgName" />
                     </mat-form-field>
                     <button mat-raised-button color="primary" (click)="createOrg()">
-                        <mat-icon>add</mat-icon> Create
+                        <mat-icon>add</mat-icon> {{ 'Create' | t }}
                     </button>
                 </div>
+                }
 
                 <div *ngIf="loadingOrgs" class="loading">
                     <mat-spinner diameter="40"></mat-spinner>
                 </div>
 
                 <p *ngIf="!loadingOrgs && organizations.length === 0" class="admin-empty">
-                    No organizations yet. Create one above to start managing members.
+                    {{ 'No organizations yet. Create one above to start managing members.' | t }}
                 </p>
 
                 <mat-card *ngFor="let org of organizations" class="org-card">
                     <mat-card-header>
                         <mat-card-title>{{ org.name }}</mat-card-title>
                         <span class="spacer"></span>
-                        <button mat-icon-button color="warn" (click)="deleteOrg(org)" matTooltip="Delete organization" [attr.aria-label]="'Delete organization ' + org.name">
+                        <button mat-icon-button color="warn" (click)="deleteOrg(org)" [disabled]="!canManageOrg(org)" [matTooltip]="'Delete organization' | t" [attr.aria-label]="('Delete organization' | t) + ': ' + org.name">
                             <mat-icon>delete</mat-icon>
                         </button>
                     </mat-card-header>
                     <mat-card-content>
                         <table mat-table [dataSource]="org.members" class="admin-table">
                             <ng-container matColumnDef="username">
-                                <th mat-header-cell *matHeaderCellDef>Member</th>
+                                <th mat-header-cell *matHeaderCellDef>{{ 'Member' | t }}</th>
                                 <td mat-cell *matCellDef="let m">{{ m.username }}</td>
                             </ng-container>
                             <ng-container matColumnDef="role">
-                                <th mat-header-cell *matHeaderCellDef>Role</th>
+                                <th mat-header-cell *matHeaderCellDef>{{ 'Workspace role' | t }}</th>
                                 <td mat-cell *matCellDef="let m">
                                     <mat-select
                                         [value]="m.role"
+                                        [disabled]="!canManageOrg(org) || m.userId === org.ownerUserId"
+                                        [attr.aria-label]="('Role' | t) + ': ' + m.username"
                                         (selectionChange)="changeMemberRole(org, m.userId, $event.value)"
                                     >
-                                        <mat-option *ngFor="let r of roles" [value]="r">{{ r }}</mat-option>
+                                        <mat-option *ngFor="let r of roles" [value]="r">{{ r | t }}</mat-option>
                                     </mat-select>
                                 </td>
                             </ng-container>
@@ -119,9 +128,10 @@
                                     <button
                                         mat-icon-button
                                         color="warn"
+                                        [disabled]="!canManageOrg(org) || m.userId === org.ownerUserId"
                                         (click)="removeMember(org, m.userId)"
-                                        matTooltip="Remove member"
-                                        [attr.aria-label]="'Remove member ' + m.username"
+                                        [matTooltip]="'Remove member' | t"
+                                        [attr.aria-label]="('Remove member' | t) + ': ' + m.username"
                                     >
                                         <mat-icon>person_remove</mat-icon>
                                     </button>
@@ -134,17 +144,17 @@
 
                         <div class="add-member">
                             <mat-form-field appearance="outline">
-                                <mat-label>User ID</mat-label>
+                                <mat-label>{{ 'User ID' | t }}</mat-label>
                                 <input matInput [(ngModel)]="memberUserId[org.id]" />
                             </mat-form-field>
                             <mat-form-field appearance="outline">
-                                <mat-label>Role</mat-label>
+                                <mat-label>{{ 'Role' | t }}</mat-label>
                                 <mat-select [(ngModel)]="memberRole[org.id]">
-                                    <mat-option *ngFor="let r of roles" [value]="r">{{ r }}</mat-option>
+                            <mat-option *ngFor="let r of roles" [value]="r">{{ r | t }}</mat-option>
                                 </mat-select>
                             </mat-form-field>
-                            <button mat-stroked-button (click)="addMember(org)">
-                                <mat-icon>person_add</mat-icon> Add member
+                            <button mat-stroked-button (click)="addMember(org)" [disabled]="!canManageOrg(org)">
+                                <mat-icon>person_add</mat-icon> {{ 'Add member' | t }}
                             </button>
                         </div>
                     </mat-card-content>

@@ -6,7 +6,7 @@
     } @else if (error) {
         <div class="error">
             <mat-icon>error</mat-icon>
-            <span>{{ error }}</span>
+            <span>{{ error | t }}</span>
         </div>
     } @else {
         <div class="status-container">
@@ -14,7 +14,7 @@
             <div class="status-info">
                 <span class="device-name">{{ deviceName }}</span>
                 @if (showLabel) {
-                    <span class="status-label" [style.color]="statusColor">{{ statusLabel }}</span>
+                    <span class="status-label" [style.color]="statusColor">{{ statusLabel | t }}</span>
                 }
             </div>
         </div>

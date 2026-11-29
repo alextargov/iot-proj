@@ -3,7 +3,7 @@
         <!-- Key input and Required checkbox (only for object properties, not arrays or root) -->
         @if (depth > 0 && parentType === 'object') {
             <mat-form-field appearance="outline" class="w-32">
-                <mat-label>Key</mat-label>
+                <mat-label>{{ 'Key' | t }}</mat-label>
                 <input
                     matInput
                     [disabled]="isReadOnly"
@@ -18,29 +18,29 @@
 
         <!-- Type selector -->
         <mat-form-field appearance="outline" class="w-32">
-            <mat-label>Type</mat-label>
+            <mat-label>{{ 'Type' | t }}</mat-label>
             <mat-select
                 [disabled]="isReadOnly"
                 [(ngModel)]="field.type"
                 (selectionChange)="onTypeChange()"
             >
-                <mat-option value="object">object</mat-option>
-                <mat-option value="array">array</mat-option>
-                <mat-option value="string">string</mat-option>
-                <mat-option value="number">number</mat-option>
-                <mat-option value="integer">integer</mat-option>
-                <mat-option value="boolean">boolean</mat-option>
+                <mat-option value="object">{{ 'object' | t }}</mat-option>
+                <mat-option value="array">{{ 'array' | t }}</mat-option>
+                <mat-option value="string">{{ 'string' | t }}</mat-option>
+                <mat-option value="number">{{ 'number' | t }}</mat-option>
+                <mat-option value="integer">{{ 'integer' | t }}</mat-option>
+                <mat-option value="boolean">{{ 'boolean' | t }}</mat-option>
             </mat-select>
         </mat-form-field>
 
         @if (depth > 0 && parentType !== 'array') {
-            <mat-checkbox [(ngModel)]="field.required">Required</mat-checkbox>
+            <mat-checkbox [(ngModel)]="field.required">{{ 'Required' | t }}</mat-checkbox>
         }
 
         <!-- Description -->
         @if (isDescriptionFeatureEnabled) {
             <mat-form-field appearance="outline" class="w-64">
-                <mat-label>Description</mat-label>
+                <mat-label>{{ 'Description' | t }}</mat-label>
                 <input matInput [(ngModel)]="field.description" />
             </mat-form-field>
         }
@@ -55,13 +55,13 @@
                 [attr.aria-expanded]="!!field.showConstraints"
             >
                 <mat-icon>{{ field.showConstraints ? 'expand_less' : 'tune' }}</mat-icon>
-                Constraints
+                {{ 'Constraints' | t }}
             </button>
         }
 
         <!-- Delete icon (non-root only) -->
         @if (!isReadOnly && depth > 0) {
-            <button mat-icon-button color="warn" (click)="remove.emit()" matTooltip="Remove field" aria-label="Remove schema field">
+            <button mat-icon-button color="warn" (click)="remove.emit()" [matTooltip]="'Remove field' | t" [attr.aria-label]="'Remove schema field' | t">
                 <mat-icon>delete</mat-icon>
             </button>
         }
@@ -73,26 +73,26 @@
             <!-- String constraints -->
             @if (isStringField) {
                 <mat-form-field appearance="outline" class="w-48">
-                    <mat-label>Format</mat-label>
+                    <mat-label>{{ 'Format' | t }}</mat-label>
                     <mat-select [disabled]="isReadOnly" [(ngModel)]="field.format">
                         @for (f of stringFormats; track f) {
-                            <mat-option [value]="f">{{ f || '(none)' }}</mat-option>
+                            <mat-option [value]="f">{{ f || ('(none)' | t) }}</mat-option>
                         }
                     </mat-select>
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="w-32">
-                    <mat-label>Min length</mat-label>
+                    <mat-label>{{ 'Min length' | t }}</mat-label>
                     <input matInput type="number" min="0" [disabled]="isReadOnly" [(ngModel)]="field.minLength" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="w-32">
-                    <mat-label>Max length</mat-label>
+                    <mat-label>{{ 'Max length' | t }}</mat-label>
                     <input matInput type="number" min="0" [disabled]="isReadOnly" [(ngModel)]="field.maxLength" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="w-48">
-                    <mat-label>Default</mat-label>
+                    <mat-label>{{ 'Default' | t }}</mat-label>
                     <input matInput [disabled]="isReadOnly" [(ngModel)]="field.default" />
                 </mat-form-field>
             }
@@ -100,17 +100,17 @@
             <!-- Numeric constraints -->
             @if (isNumericField) {
                 <mat-form-field appearance="outline" class="w-32">
-                    <mat-label>Minimum</mat-label>
+                    <mat-label>{{ 'Minimum' | t }}</mat-label>
                     <input matInput type="number" [disabled]="isReadOnly" [(ngModel)]="field.minimum" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="w-32">
-                    <mat-label>Maximum</mat-label>
+                    <mat-label>{{ 'Maximum' | t }}</mat-label>
                     <input matInput type="number" [disabled]="isReadOnly" [(ngModel)]="field.maximum" />
                 </mat-form-field>
 
                 <mat-form-field appearance="outline" class="w-32">
-                    <mat-label>Default</mat-label>
+                    <mat-label>{{ 'Default' | t }}</mat-label>
                     <input matInput type="number" [disabled]="isReadOnly" [(ngModel)]="field.default" />
                 </mat-form-field>
             }
@@ -118,38 +118,38 @@
             <!-- Enum (string & numeric) -->
             @if (isStringField || isNumericField) {
                 <mat-form-field appearance="outline" class="w-64 enum-field">
-                    <mat-label>Allowed values (enum)</mat-label>
-                    <mat-chip-grid #enumGrid aria-label="Enum values">
+                    <mat-label>{{ 'Allowed values (enum)' | t }}</mat-label>
+                    <mat-chip-grid #enumGrid [attr.aria-label]="'Enum values' | t">
                         @for (val of field.enum ?? []; track val) {
                             <mat-chip-row (removed)="removeEnumValue(val)">
                                 {{ val }}
                                 @if (!isReadOnly) {
-                                    <button matChipRemove [attr.aria-label]="'Remove ' + val">
+                                    <button matChipRemove [attr.aria-label]="('Remove' | t) + ' ' + val">
                                         <mat-icon>cancel</mat-icon>
                                     </button>
                                 }
                             </mat-chip-row>
                         }
                         <input
-                            placeholder="Add value…"
+                            [placeholder]="'Add value…' | t"
                             [disabled]="isReadOnly"
                             [matChipInputFor]="enumGrid"
                             [matChipInputSeparatorKeyCodes]="[13, 188]"
                             (matChipInputTokenEnd)="addEnumValue($event.value); $event.chipInput!.clear()"
                         />
                     </mat-chip-grid>
-                    <mat-hint>Press Enter or comma. Leave empty for no restriction.</mat-hint>
+                    <mat-hint>{{ 'Press Enter or comma. Leave empty for no restriction.' | t }}</mat-hint>
                 </mat-form-field>
             }
 
             <!-- Boolean default -->
             @if (isBooleanField) {
                 <mat-form-field appearance="outline" class="w-32">
-                    <mat-label>Default</mat-label>
+                    <mat-label>{{ 'Default' | t }}</mat-label>
                     <mat-select [disabled]="isReadOnly" [(ngModel)]="field.default">
-                        <mat-option [value]="null">(unset)</mat-option>
-                        <mat-option [value]="true">true</mat-option>
-                        <mat-option [value]="false">false</mat-option>
+                        <mat-option [value]="null">{{ '(unset)' | t }}</mat-option>
+                        <mat-option [value]="true">{{ 'true' | t }}</mat-option>
+                        <mat-option [value]="false">{{ 'false' | t }}</mat-option>
                     </mat-select>
                 </mat-form-field>
             }
@@ -172,8 +172,8 @@
                                 cdkDragHandle
                                 class="drag-handle"
                                 type="button"
-                                matTooltip="Drag to reorder"
-                                aria-label="Drag to reorder field"
+                                [matTooltip]="'Drag to reorder' | t"
+                                [attr.aria-label]="'Drag to reorder field' | t"
                             >
                                 <mat-icon>drag_indicator</mat-icon>
                             </button>
@@ -192,7 +192,7 @@
                 }
             }
             @if (!isReadOnly) {
-                <button mat-icon-button color="primary" (click)="addProperty()" matTooltip="Add property" aria-label="Add schema property">
+                <button mat-icon-button color="primary" (click)="addProperty()" [matTooltip]="'Add property' | t" [attr.aria-label]="'Add schema property' | t">
                     <mat-icon>add</mat-icon>
                 </button>
             }

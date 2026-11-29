@@ -10,7 +10,7 @@
     class="widget-create__container"
 >
     <mat-step [stepControl]="detailsFormGroup">
-        <ng-template matStepLabel>Widget details</ng-template>
+        <ng-template matStepLabel>{{ 'Widget details' | t }}</ng-template>
 
         <div class="widget-create__step">
             <div class="widget-create__step-content">
@@ -20,36 +20,36 @@
                         class="widget-create__details-form"
                     >
                         <mat-form-field class="widget-create__detailsForm-field">
-                            <mat-label>Name</mat-label>
+                            <mat-label>{{ 'Name' | t }}</mat-label>
                             <input
                                 matInput
-                                placeholder="Widget name"
+                                [placeholder]="'Widget name' | t"
                                 formControlName="name"
                                 required
                             />
                             @if (detailsFormGroup?.get('name')?.errors?.required) {
-                                <mat-error>Name is required</mat-error>
+                                <mat-error>{{ 'Name is required' | t }}</mat-error>
                             }
                             @if (detailsFormGroup?.get('name')?.errors?.maxlength) {
-                                <mat-error>Max length is {{ NAME_MAX_LENGTH }}</mat-error>
+                                <mat-error>{{ 'Max length is' | t }} {{ NAME_MAX_LENGTH }}</mat-error>
                             }
                         </mat-form-field>
                         <mat-form-field class="widget-create__detailsForm-field">
-                            <mat-label>Description</mat-label>
+                            <mat-label>{{ 'Description' | t }}</mat-label>
                             <input
                                 matInput
-                                placeholder="Widget description"
+                                [placeholder]="'Widget description' | t"
                                 formControlName="description"
                             />
                             @if (detailsFormGroup?.get('description')?.errors?.maxlength) {
-                                <mat-error>Max length is {{ DESCRIPTION_MAX_LENGTH }}</mat-error>
+                                <mat-error>{{ 'Max length is' | t }} {{ DESCRIPTION_MAX_LENGTH }}</mat-error>
                             }
                         </mat-form-field>
                         <div class="widget-create__detailsForm-field">
                             <mat-slide-toggle formControlName="isActive">{{
-                                detailsFormGroup?.get('isActive').value
+                                (detailsFormGroup?.get('isActive').value
                                     ? 'Active'
-                                    : 'Inactive'
+                                    : 'Inactive') | t
                             }}</mat-slide-toggle>
                         </div>
                     </form>
@@ -62,10 +62,10 @@
                             class="widget-create__details-devices-select"
                             appearance="fill"
                         >
-                            <mat-label>Select devices for widget logic</mat-label>
+                            <mat-label>{{ 'Select devices for widget logic' | t }}</mat-label>
                             <mat-chip-grid
                                 #chipGrid
-                                aria-label="Select devices for widget logic"
+                                [attr.aria-label]="'Select devices for widget logic' | t"
                             >
                                 @for (keyword of selectedDevices; track keyword.id) {
                                     <mat-chip-row
@@ -75,7 +75,7 @@
                                         {{ keyword.name }}
                                         <button
                                             matChipRemove
-                                            [attr.aria-label]="'remove ' + keyword"
+                                            [attr.aria-label]="('Remove device' | t) + ' ' + keyword.name"
                                         >
                                             <mat-icon>cancel</mat-icon>
                                         </button>
@@ -83,7 +83,7 @@
                                 }
                             </mat-chip-grid>
                             <input
-                                placeholder="New device..."
+                                [placeholder]="'New device...' | t"
                                 #deviceInput
                                 formControlName="device"
                                 [matChipInputFor]="chipGrid"
@@ -108,10 +108,10 @@
                 <div class="widget-create__templates">
                     <h3 class="widget-create__templates-title">
                         <mat-icon>auto_awesome</mat-icon>
-                        Start with a template
+                        {{ 'Start with a template' | t }}
                     </h3>
                     <p class="widget-create__templates-subtitle">
-                        Choose a pre-built automation template or start from scratch
+                        {{ 'Choose a pre-built automation template or start from scratch' | t }}
                     </p>
 
                     <app-widget-template-selector
@@ -124,7 +124,7 @@
                 <div class="widget-create__schedule">
                     <h3 class="widget-create__schedule-title">
                         <mat-icon>schedule</mat-icon>
-                        Scheduled Execution
+                        {{ 'Scheduled Execution' | t }}
                     </h3>
                     <app-widget-schedule-form
                         [initialSchedule]="prefillSchedule"
@@ -141,7 +141,7 @@
                     matStepperNext
                     (click)="onNavigateToBlockly()"
                 >
-                    Next
+                    {{ 'Next' | t }}
                     <mat-icon iconPositionEnd>arrow_forward</mat-icon>
                 </button>
             </div>
@@ -149,7 +149,7 @@
     </mat-step>
 
     <mat-step>
-        <ng-template matStepLabel>Widget logic</ng-template>
+        <ng-template matStepLabel>{{ 'Widget logic' | t }}</ng-template>
 
         <div class="widget-create__step">
             <div class="widget-create__step-content">
@@ -170,10 +170,10 @@
             <div class="widget-create__step-footer">
                 <button mat-stroked-button matStepperPrevious>
                     <mat-icon>arrow_back</mat-icon>
-                    Back
+                    {{ 'Back' | t }}
                 </button>
                 <button mat-flat-button color="primary" matStepperNext>
-                    Next
+                    {{ 'Next' | t }}
                     <mat-icon iconPositionEnd>arrow_forward</mat-icon>
                 </button>
             </div>
@@ -181,39 +181,39 @@
     </mat-step>
 
     <mat-step>
-        <ng-template matStepLabel>Review & Save</ng-template>
+        <ng-template matStepLabel>{{ 'Review & Save' | t }}</ng-template>
 
         <div class="widget-create__step">
             <div class="widget-create__step-content">
                 <div class="widget-create__review">
                     <mat-card>
                         <mat-card-header>
-                            <mat-card-title>Widget Summary</mat-card-title>
+                            <mat-card-title>{{ 'Widget Summary' | t }}</mat-card-title>
                         </mat-card-header>
                         <mat-card-content>
                             <div class="widget-create__review-item">
-                                <span class="widget-create__review-label">Name:</span>
+                                <span class="widget-create__review-label">{{ 'Name:' | t }}</span>
                                 <span>{{ detailsFormGroup?.get('name')?.value || '-' }}</span>
                             </div>
                             <div class="widget-create__review-item">
-                                <span class="widget-create__review-label">Description:</span>
+                                <span class="widget-create__review-label">{{ 'Description:' | t }}</span>
                                 <span>{{ detailsFormGroup?.get('description')?.value || '-' }}</span>
                             </div>
                             <div class="widget-create__review-item">
-                                <span class="widget-create__review-label">Status:</span>
-                                <span>{{ detailsFormGroup?.get('isActive')?.value ? 'Active' : 'Inactive' }}</span>
+                                <span class="widget-create__review-label">{{ 'Status:' | t }}</span>
+                                <span>{{ (detailsFormGroup?.get('isActive')?.value ? 'Active' : 'Inactive') | t }}</span>
                             </div>
                             <div class="widget-create__review-item">
-                                <span class="widget-create__review-label">Selected Devices:</span>
-                                <span>{{ selectedDevices.size > 0 ? selectedDevices.size + ' device(s)' : 'None' }}</span>
+                                <span class="widget-create__review-label">{{ 'Selected Devices:' | t }}</span>
+                                <span>{{ selectedDevices.size > 0 ? selectedDevices.size + ' ' + ('device(s)' | t) : ('None' | t) }}</span>
                             </div>
                             <div class="widget-create__review-item">
-                                <span class="widget-create__review-label">Logic Configured:</span>
-                                <span>{{ workspaceCode ? 'Yes' : 'No' }}</span>
+                                <span class="widget-create__review-label">{{ 'Logic Configured:' | t }}</span>
+                                <span>{{ (workspaceCode ? 'Yes' : 'No') | t }}</span>
                             </div>
                             <div class="widget-create__review-item">
-                                <span class="widget-create__review-label">Schedule:</span>
-                                <span>{{ reviewSchedule }}</span>
+                                <span class="widget-create__review-label">{{ 'Schedule:' | t }}</span>
+                                <span>{{ reviewSchedule | t }}</span>
                             </div>
                         </mat-card-content>
                     </mat-card>
@@ -224,11 +224,11 @@
                 <div class="widget-create__step-footer-left">
                     <button mat-stroked-button matStepperPrevious (click)="onNavigateToBlockly()">
                         <mat-icon>arrow_back</mat-icon>
-                        Back
+                        {{ 'Back' | t }}
                     </button>
                     <button mat-stroked-button color="warn" (click)="onResetClick(stepper)">
                         <mat-icon>refresh</mat-icon>
-                        Reset
+                        {{ 'Reset' | t }}
                     </button>
                 </div>
                 <button
@@ -242,7 +242,7 @@
                     } @else {
                         <mat-icon>save</mat-icon>
                     }
-                    {{ editId ? 'Update Widget' : 'Save Widget' }}
+                    {{ (editId ? 'Update Widget' : 'Save Widget') | t }}
                 </button>
             </div>
         </div>

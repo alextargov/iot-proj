@@ -12,6 +12,7 @@ import { WidgetTemplateSelectorComponent } from './components/widget-template-se
 import { DeviceService } from '../../../shared/services/device/device.service';
 import { WidgetService } from '../../../shared/services/widget/widget.service';
 import { ToastrService } from '../../../shared/services/toastr/toastr.service';
+import { I18nModule } from '../../../shared/i18n/i18n.module';
 
 describe('WidgetCreateComponent', () => {
     let component: WidgetCreateComponent;
@@ -38,7 +39,7 @@ describe('WidgetCreateComponent', () => {
                 WidgetScheduleFormComponent,
                 WidgetTemplateSelectorComponent,
             ],
-            imports: [ReactiveFormsModule, FormsModule, NoopAnimationsModule, MaterialModule],
+            imports: [ReactiveFormsModule, FormsModule, NoopAnimationsModule, MaterialModule, I18nModule],
             providers: [
                 { provide: DeviceService, useValue: deviceServiceStub },
                 { provide: WidgetService, useValue: widgetServiceStub },

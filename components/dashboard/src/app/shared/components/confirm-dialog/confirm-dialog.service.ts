@@ -6,10 +6,11 @@ import {
     ConfirmDialogComponent,
     ConfirmDialogData,
 } from './confirm-dialog.component';
+import { I18nService } from '../../i18n/i18n.service';
 
 @Injectable({ providedIn: 'root' })
 export class ConfirmDialogService {
-    constructor(private dialog: MatDialog) {}
+    constructor(private dialog: MatDialog, private i18n: I18nService) {}
 
     /** Opens a confirm dialog. Emits true when confirmed, false otherwise. */
     public open(data: ConfirmDialogData): Observable<boolean> {
@@ -17,6 +18,7 @@ export class ConfirmDialogService {
             .open(ConfirmDialogComponent, {
                 width: '420px',
                 data,
+                ariaLabel: this.i18n.translate(data.title, data.titleParams),
                 autoFocus: data.requireTextConfirmation ? 'input' : 'button',
             })
             .afterClosed()
@@ -29,7 +31,8 @@ export class ConfirmDialogService {
         opts: Partial<ConfirmDialogData> = {}
     ): Observable<boolean> {
         return this.open({
-            title: `Delete "${name}"?`,
+            title: 'Delete "{name}"?',
+            titleParams: { name },
             message: 'This action cannot be undone.',
             confirmText: 'Delete',
             confirmColor: 'warn',

@@ -1,4 +1,5 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, ChangeDetectorRef, inject } from '@angular/core';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 import {
     AbstractControl,
     FormArray,
@@ -59,6 +60,7 @@ export function jsonValidator(
     standalone: false,
 })
 export class RuleFormComponent implements OnInit, HasUnsavedChanges {
+    private readonly i18n = inject(I18nService);
     form!: FormGroup;
     devices: DeviceInfoFragment[] = [];
     integrations: IntegrationInfoFragment[] = [];
@@ -369,17 +371,17 @@ export class RuleFormComponent implements OnInit, HasUnsavedChanges {
     private operatorPhrase(op: string): string {
         switch (op) {
             case RuleConditionOperator.Gt:
-                return 'is above';
+                return this.i18n.message('is above');
             case RuleConditionOperator.Lt:
-                return 'is below';
+                return this.i18n.message('is below');
             case RuleConditionOperator.Gte:
-                return 'is at least';
+                return this.i18n.message('is at least');
             case RuleConditionOperator.Lte:
-                return 'is at most';
+                return this.i18n.message('is at most');
             case RuleConditionOperator.Eq:
-                return 'equals';
+                return this.i18n.message('equals');
             case RuleConditionOperator.Ne:
-                return 'is not';
+                return this.i18n.message('is not');
             default:
                 return op;
         }
@@ -388,22 +390,24 @@ export class RuleFormComponent implements OnInit, HasUnsavedChanges {
     private actionPhrase(a: any): string {
         switch (a.type) {
             case RuleActionType.DeviceOperation: {
-                const op = a.operation === OperationType.TurnOff ? 'turn off' : 'turn on';
+                const op = this.i18n.message(a.operation === OperationType.TurnOff ? 'turn off' : 'turn on');
                 const target = a.targetDeviceId
                     ? this.devices.find((d) => d.id === a.targetDeviceId)?.name ??
-                      'the target device'
-                    : 'the device';
-                return `${op} ${target}`;
+                      this.i18n.message('the target device')
+                    : this.i18n.message('the device');
+                return this.i18n.message('{operation} {device}', { operation: op, device: target });
             }
             case RuleActionType.Notification:
-                return `send a ${a.notificationType || 'notification'}`;
+                return a.notificationType
+                    ? this.i18n.message('send a {channel}', { channel: this.i18n.translate(a.notificationType) })
+                    : this.i18n.message('send a notification');
             case RuleActionType.Delay:
-                return `wait ${a.delaySeconds ?? 0}s`;
+                return this.i18n.message('wait {seconds}s', { seconds: a.delaySeconds ?? 0 });
             case RuleActionType.Integration: {
                 const name = this.integrations.find(
                     (i) => i.id === a.integrationId
                 )?.name;
-                return name ? `call the "${name}" integration` : 'call an integration';
+                return name ? this.i18n.message('call the "{name}" integration', { name }) : this.i18n.message('call an integration');
             }
             default:
                 return String(a.type);
@@ -417,7 +421,7 @@ export class RuleFormComponent implements OnInit, HasUnsavedChanges {
         }
         const raw = this.form.getRawValue();
         const deviceName =
-            this.devices.find((d) => d.id === raw.deviceId)?.name ?? 'a device';
+            this.devices.find((d) => d.id === raw.deviceId)?.name ?? this.i18n.message('a device');
 
         const groupPhrases: string[] = (raw.groups ?? [])
             .map((g: any) =>
@@ -427,22 +431,22 @@ export class RuleFormComponent implements OnInit, HasUnsavedChanges {
                         (c: any) =>
                             `${c.metricName} ${this.operatorPhrase(c.operator)} ${c.threshold}`
                     )
-                    .join(' AND ')
+                    .join(` ${this.i18n.message('AND')} `)
             )
             .filter((p: string) => p.length > 0);
 
         const when = groupPhrases.length
-            ? groupPhrases.map((p: string) => `(${p})`).join(' OR ')
-            : 'a condition is met';
+            ? groupPhrases.map((p: string) => `(${p})`).join(` ${this.i18n.message('OR')} `)
+            : this.i18n.message('a condition is met');
 
         const actionPhrases: string[] = (raw.actions ?? []).map((a: any) =>
             this.actionPhrase(a)
         );
         const then = actionPhrases.length
-            ? actionPhrases.join(', then ')
-            : 'do nothing yet';
+            ? actionPhrases.join(this.i18n.message(', then '))
+            : this.i18n.message('do nothing yet');
 
-        return `When ${deviceName}'s ${when}, ${then}.`;
+        return this.i18n.message('When {device}\'s {condition}, {actions}.', { device: deviceName, condition: when, actions: then });
     }
 
     // ---- Load / save ----

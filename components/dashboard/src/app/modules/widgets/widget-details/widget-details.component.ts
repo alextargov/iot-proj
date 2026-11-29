@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
@@ -10,6 +10,7 @@ import { ConfirmDialogService } from 'src/app/shared/components/confirm-dialog/c
 import { WidgetInfoFragment } from 'src/app/shared/graphql/generated';
 import { nextRun } from 'src/app/shared/utils/cron.utils';
 import { formatSchedule } from 'src/app/shared/constants/schedule-presets';
+import { WidgetExecutionsComponent } from '../widget-executions/widget-executions.component';
 
 interface LinkedDevice {
     id: string;
@@ -28,6 +29,7 @@ export class WidgetDetailsComponent implements OnInit, OnDestroy {
     public loading = true;
     public loadError = false;
     public running = false;
+    @ViewChild(WidgetExecutionsComponent) executions?: WidgetExecutionsComponent;
 
     /** Next scheduled fire time, computed once when the widget loads (and after
      *  its schedule/status changes) rather than on every change-detection tick —
@@ -166,6 +168,7 @@ export class WidgetDetailsComponent implements OnInit, OnDestroy {
                     };
                 }
                 this.toast.showSuccess('Widget run triggered');
+                this.executions?.refresh();
             },
             error: () => {
                 this.running = false;
@@ -198,7 +201,7 @@ export class WidgetDetailsComponent implements OnInit, OnDestroy {
                 }
                 this.widgetService.delete(widget.id).subscribe({
                     next: () => {
-                        this.toast.showSuccess(`Widget "${widget.name}" deleted`);
+                        this.toast.showSuccess('Widget "{name}" deleted', undefined, { name: widget.name });
                         this.router.navigate(['widgets']);
                     },
                     error: () => this.toast.showError('Failed to delete widget'),

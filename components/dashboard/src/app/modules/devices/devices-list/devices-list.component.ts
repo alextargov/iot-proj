@@ -17,6 +17,8 @@ import { getDeviceStatusConfig, StatusConfig } from 'src/app/shared/utils/status
 import { AuthService } from 'src/app/shared/services/auth/auth.service';
 import { ToastrService } from 'src/app/shared/services/toastr/toastr.service';
 import { DeviceStatus } from 'src/app/shared/graphql/generated';
+import { DeviceGroupInfoFragment } from 'src/app/shared/graphql/generated';
+import { DeviceGroupService } from 'src/app/shared/services/device-group/device-group.service';
 
 @Component({
     standalone: false,
@@ -38,6 +40,9 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
     public activeStatusFilter: string | null = null;
     /** All distinct tags in use across the tenant's devices (server-sourced). */
     public availableTags: string[] = [];
+    public deviceGroups: DeviceGroupInfoFragment[] = [];
+    public activeGroupFilter: string | null = null;
+    public groupLoadError = false;
     /** Human-readable search term for the empty-results message. */
     public searchTerm = '';
     public loading = true;
@@ -62,7 +67,8 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
         private route: ActivatedRoute,
         private dialog: MatDialog,
         private authService: AuthService,
-        private toast: ToastrService
+        private toast: ToastrService,
+        private groups: DeviceGroupService
     ) {}
 
     /** Whether the current user may perform write operations (OPERATOR+). */
@@ -90,7 +96,9 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
 
         this.dataSource.filterPredicate = (data: DeviceInfoFragment, filter: string) => {
             // Parse the combined filter
-            const { search, tag, status } = JSON.parse(filter || '{}');
+            const { search, tag, status, group } = JSON.parse(filter || '{}');
+
+            if (group && !this.deviceGroups.find(g => g.id === group)?.deviceIds.includes(data.id)) return false;
 
             // Status deep-link filter (from the Home overview cards).
             if (status && !this.matchesStatus(data, status)) {
@@ -117,6 +125,8 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
 
         // Deep-link: Home stat segments navigate with ?status=active|initial|issues.
         this.activeStatusFilter = this.route.snapshot.queryParamMap.get('status');
+        this.activeGroupFilter = this.route.snapshot.queryParamMap.get('group');
+        this.loadGroups();
 
         this.loadDevices();
 
@@ -180,6 +190,21 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
     /** Retry entry point for the error state. */
     public reload(): void {
         this.loadDevices();
+        this.loadGroups();
+    }
+
+    private loadGroups(): void {
+        this.groupLoadError = false;
+        this.groups.list().pipe(takeUntil(this.destroy$)).subscribe({
+            next: groups => { this.deviceGroups = groups; this.applyFilters(); },
+            error: () => { this.groupLoadError = true; this.deviceGroups = []; this.applyFilters(); },
+        });
+    }
+
+    public selectGroupFilter(group: string | null): void {
+        this.activeGroupFilter = group;
+        this.applyFilters();
+        this.router.navigate([], { relativeTo: this.route, queryParams: { group }, queryParamsHandling: 'merge', replaceUrl: true });
     }
 
     private applyFilters(): void {
@@ -187,6 +212,7 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
             search: this.searchFilter,
             tag: this.activeTagFilter,
             status: this.activeStatusFilter,
+            group: this.activeGroupFilter,
         });
 
         if (this.dataSource.paginator) {
@@ -296,7 +322,7 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
                     this.deviceService.getAllDevices().subscribe((deviceList) => {
                         this.dataSource.data = deviceList;
                     });
-                    this.toast.showSuccess(`Device "${device.name}" duplicated`);
+                    this.toast.showSuccess('Device "{name}" duplicated', undefined, { name: device.name });
                 }
             },
             error: () => this.toast.showError('Failed to duplicate device'),
@@ -405,6 +431,14 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
         reader.readAsText(file);
     }
 
+    public onRowKeydown(device: DeviceInfoFragment, event: Event): void {
+        // Nested buttons keep their own native keyboard activation; only a
+        // focused row may invoke the row's Enter/Space shortcut.
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
+        this.onRowClick(device);
+    }
+
     public onRowClick(device: DeviceInfoFragment): void {
         this.router.navigate(['devices', device.id]);
     }
@@ -427,7 +461,7 @@ export class DevicesListComponent implements OnInit, AfterViewInit, OnDestroy {
                             d.id === updated.id ? updated : d
                         );
                     }
-                    this.toast.showSuccess(`Device "${device.name}" updated`);
+                    this.toast.showSuccess('Device "{name}" updated', undefined, { name: device.name });
                 },
                 error: () => this.toast.showError('Failed to update device'),
             });

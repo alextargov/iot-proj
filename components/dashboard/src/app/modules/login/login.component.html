@@ -1,29 +1,29 @@
 <div class="login__container">
     <mat-card class="login__container-card">
-        <mat-card-title>Welcome Back</mat-card-title>
-        <mat-card-subtitle>Please login to your account</mat-card-subtitle>
+        <mat-card-title><h1>{{ 'Welcome back' | t }}</h1></mat-card-title>
+        <mat-card-subtitle>{{ 'Please login to your account' | t }}</mat-card-subtitle>
         <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
             <mat-form-field appearance="fill" class="full-width">
-                <mat-label>Username</mat-label>
+                <mat-label>{{ 'Username' | t }}</mat-label>
                 <input
                     matInput
                     type="text"
                     formControlName="username"
-                    placeholder="Enter your username"
+                    [placeholder]="'Enter your username' | t"
                     autocomplete="username"
                 />
                 @if (loginForm.get('username')?.hasError('required')) {
-                    <mat-error>Username is required</mat-error>
+                    <mat-error>{{ 'Username is required' | t }}</mat-error>
                 }
             </mat-form-field>
 
             <mat-form-field appearance="fill" class="full-width">
-                <mat-label>Password</mat-label>
+                <mat-label>{{ 'Password' | t }}</mat-label>
                 <input
                     matInput
                     [type]="hidePassword ? 'password' : 'text'"
                     formControlName="password"
-                    placeholder="Enter your password"
+                    [placeholder]="'Enter your password' | t"
                     autocomplete="current-password"
                 />
                 <button
@@ -32,7 +32,7 @@
                     type="button"
                     (click)="hidePassword = !hidePassword"
                     [attr.aria-label]="
-                        hidePassword ? 'Show password' : 'Hide password'
+                        (hidePassword ? 'Show password' : 'Hide password') | t
                     "
                     [attr.aria-pressed]="!hidePassword"
                 >
@@ -41,7 +41,7 @@
                     }}</mat-icon>
                 </button>
                 @if (loginForm.get('password')?.hasError('required')) {
-                    <mat-error>Password is required</mat-error>
+                    <mat-error>{{ 'Password is required' | t }}</mat-error>
                 }
             </mat-form-field>
 
@@ -55,7 +55,7 @@
                 @if (loading) {
                     <mat-spinner diameter="20"></mat-spinner>
                 } @else {
-                    Login
+                    {{ 'Login' | t }}
                 }
             </button>
         </form>

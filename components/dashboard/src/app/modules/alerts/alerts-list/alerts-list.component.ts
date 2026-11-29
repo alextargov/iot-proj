@@ -5,6 +5,7 @@ import {
     Input,
     ViewChild,
     ChangeDetectorRef,
+    inject,
 } from '@angular/core';
 import { MatTableDataSource } from '@angular/material/table';
 import { MatSort } from '@angular/material/sort';
@@ -18,6 +19,7 @@ import {
 import { AuthService } from '../../../shared/services/auth/auth.service';
 import { ConfirmDialogService } from '../../../shared/components/confirm-dialog/confirm-dialog.service';
 import { ToastrService } from '../../../shared/services/toastr/toastr.service';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 
 @Component({
     selector: 'app-alerts-list',
@@ -26,6 +28,7 @@ import { ToastrService } from '../../../shared/services/toastr/toastr.service';
     standalone: false,
 })
 export class AlertsListComponent implements OnInit, AfterViewInit {
+    private readonly i18n = inject(I18nService);
     @Input() deviceId?: string;
 
     @ViewChild(MatSort) sort!: MatSort;
@@ -120,7 +123,7 @@ export class AlertsListComponent implements OnInit, AfterViewInit {
                 next: () => {
                     alert.enabled = !alert.enabled;
                     this.toast.showSuccess(
-                        `Alert ${alert.enabled ? 'enabled' : 'disabled'}`
+                        alert.enabled ? 'Alert enabled' : 'Alert disabled'
                     );
                     this.cdr.detectChanges();
                 },
@@ -135,7 +138,8 @@ export class AlertsListComponent implements OnInit, AfterViewInit {
         this.confirm
             .confirmDelete(alert.name, {
                 title: 'Delete alert rule?',
-                message: `"${alert.name}" and its conditions will be permanently removed. You will stop receiving notifications from it.`,
+                message: '"{name}" and its conditions will be permanently removed. You will stop receiving notifications from it.',
+                messageParams: { name: alert.name },
             })
             .subscribe((confirmed) => {
                 if (!confirmed) {
@@ -163,7 +167,7 @@ export class AlertsListComponent implements OnInit, AfterViewInit {
 
     formatConditions(alert: AlertRule): string {
         if (!alert.conditions || alert.conditions.length === 0) {
-            return 'No conditions';
+            return this.i18n.message('No conditions');
         }
 
         return alert.conditions
@@ -173,9 +177,9 @@ export class AlertsListComponent implements OnInit, AfterViewInit {
                         (c) =>
                             `${c.metricName} ${this.alertService.getOperatorDisplay(c.operator)} ${c.threshold}`
                     )
-                    .join(' AND ');
+                    .join(` ${this.i18n.message('AND')} `);
                 return `(${condStr})`;
             })
-            .join(' OR ');
+            .join(` ${this.i18n.message('OR')} `);
     }
 }

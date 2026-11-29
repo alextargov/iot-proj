@@ -1,0 +1,7 @@
+query AuditLogs($first: Int, $after: PageCursor) {
+  auditLogs(first: $first, after: $after) {
+    data { id userId username action resourceType resourceId resourceName details status errorMessage createdAt }
+    totalCount
+    pageInfo { endCursor hasNextPage }
+  }
+}

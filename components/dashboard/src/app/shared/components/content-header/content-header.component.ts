@@ -16,6 +16,8 @@ export interface ContentHeaderButton {
 export class ContentHeaderComponent {
     @Input() public buttons: ContentHeaderButton[];
     @Input() public title: string;
+    /** Resource names are user content, not translation catalog keys. */
+    @Input() public translateTitle = true;
 
     constructor() {}
 }

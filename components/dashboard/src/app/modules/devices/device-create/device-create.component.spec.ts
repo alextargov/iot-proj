@@ -1,10 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { NO_ERRORS_SCHEMA } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterTestingModule } from '@angular/router/testing';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { of } from 'rxjs';
 
 import { MaterialModule } from '../../../shared/material.module';
+import { I18nModule } from '../../../shared/i18n/i18n.module';
 import { DeviceCreateComponent } from './device-create.component';
 import { DeviceMetadataFormComponent } from './components/device-metadata-form/device-metadata-form.component';
 import { DeviceAuthFormComponent } from './components/device-auth-form/device-auth-form.component';
@@ -39,7 +42,7 @@ describe('DeviceCreateComponent', () => {
                 DeviceAuthFormComponent,
                 DeviceDatamodelFormComponent,
             ],
-            imports: [ReactiveFormsModule, FormsModule, NoopAnimationsModule, MaterialModule],
+            imports: [CommonModule, ReactiveFormsModule, FormsModule, NoopAnimationsModule, MaterialModule, I18nModule, RouterTestingModule],
             providers: [
                 { provide: DeviceService, useValue: deviceServiceStub },
                 { provide: DatamodelService, useValue: datamodelServiceStub },

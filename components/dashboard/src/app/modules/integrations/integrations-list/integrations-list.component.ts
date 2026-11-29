@@ -85,7 +85,8 @@ export class IntegrationsListComponent implements OnInit, AfterViewInit {
         this.confirm
             .confirmDelete(item.name, {
                 title: 'Delete integration?',
-                message: `"${item.name}" will be permanently removed. Rules using it will no longer be able to invoke it.`,
+                message: '"{name}" will be permanently removed. Rules using it will no longer be able to invoke it.',
+                messageParams: { name: item.name },
             })
             .subscribe((confirmed) => {
                 if (!confirmed) {
@@ -112,10 +113,10 @@ export class IntegrationsListComponent implements OnInit, AfterViewInit {
                 this.testResult[item.id] = ok ? 'ok' : 'fail';
                 this.lastTested[item.id] = new Date();
                 if (ok) {
-                    this.toast.showSuccess(`"${item.name}" responded OK`);
+                    this.toast.showSuccess('"{name}" responded OK', undefined, { name: item.name });
                 } else {
                     this.toast.showWarning(
-                        `"${item.name}" did not respond successfully`
+                        '"{name}" did not respond successfully', undefined, { name: item.name }
                     );
                 }
                 this.cdr.detectChanges();
@@ -123,7 +124,7 @@ export class IntegrationsListComponent implements OnInit, AfterViewInit {
             error: () => {
                 this.testResult[item.id] = 'fail';
                 this.lastTested[item.id] = new Date();
-                this.toast.showError(`Could not reach "${item.name}"`);
+                this.toast.showError('Could not reach "{name}"', undefined, { name: item.name });
                 this.cdr.detectChanges();
             },
         });

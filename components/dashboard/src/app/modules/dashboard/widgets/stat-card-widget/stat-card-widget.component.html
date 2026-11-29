@@ -6,12 +6,12 @@
     } @else if (error) {
         <div class="error">
             <mat-icon>error</mat-icon>
-            <span>{{ error }}</span>
+            <span>{{ error | t }}</span>
         </div>
     } @else if (!hasData) {
         <div class="no-data">
             <mat-icon>analytics</mat-icon>
-            <span>No data yet</span>
+            <span>{{ 'No data yet' | t }}</span>
         </div>
     } @else {
         <div class="stat-container">
@@ -23,9 +23,9 @@
             </div>
             <div class="stat-label">{{ metricLabel }}</div>
             <div class="stat-meta">
-                <span class="aggregation">{{ aggregationLabel }}</span>
+                <span class="aggregation">{{ aggregationLabel | t }}</span>
                 <span class="separator">·</span>
-                <span class="time-range">{{ timeRangeLabel }}</span>
+                <span class="time-range">{{ timeRangeLabel | t }}</span>
             </div>
         </div>
     }

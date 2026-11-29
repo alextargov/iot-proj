@@ -1,8 +1,8 @@
 <div class="empty-state">
     <mat-icon class="empty-state__icon" aria-hidden="true">{{ icon }}</mat-icon>
-    <h3 class="empty-state__title">{{ title }}</h3>
+    <h3 class="empty-state__title">{{ title | t }}</h3>
     @if (message) {
-        <p class="empty-state__message">{{ message }}</p>
+        <p class="empty-state__message">{{ message | t }}</p>
     }
     @if (actionText) {
         <button
@@ -15,7 +15,7 @@
             @if (actionIcon) {
                 <mat-icon>{{ actionIcon }}</mat-icon>
             }
-            {{ actionText }}
+            {{ actionText | t }}
         </button>
     }
 </div>

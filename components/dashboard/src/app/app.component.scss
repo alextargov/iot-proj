@@ -366,3 +366,8 @@ mat-divider {
     height: 100%;
     padding-bottom: 0 !important;
 }
+.app__skip-link { position: fixed; left: 12px; top: -100px; z-index: 10000; padding: 12px; border: 1px solid var(--app-border); border-radius: var(--app-radius); font: inherit; cursor: pointer; background: var(--app-surface); color: var(--app-text); }
+.app__skip-link:focus { top: 12px; }
+.app__selectors { display: grid; gap: 8px; padding: 12px 16px; color: var(--app-sidebar-text); }
+.app__selectors select { width: 100%; min-height: 36px; padding: 6px; border-radius: var(--app-radius-sm); background: var(--app-surface); color: var(--app-text); }
+.dashboard-submenu__item-info { color: inherit; min-width: 0; text-align: left; }

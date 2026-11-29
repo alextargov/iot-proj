@@ -11,8 +11,8 @@
     />
 
     <mat-form-field class="widget-list__search" appearance="outline">
-        <mat-label>Search widgets</mat-label>
-        <input matInput (keyup)="applyFilter($event)" placeholder="Filter by name or description" #searchInput>
+        <mat-label>{{ 'Search widgets' | t }}</mat-label>
+        <input matInput (keyup)="applyFilter($event)" [placeholder]="'Filter by name or description' | t" #searchInput>
         <mat-icon matSuffix>search</mat-icon>
     </mat-form-field>
 
@@ -20,7 +20,7 @@
         <mat-chip-set class="widget-list__active-filter">
             <mat-chip [removable]="true" (removed)="clearStatusFilter()">
                 <mat-icon matChipAvatar>filter_list</mat-icon>
-                Status: {{ statusFilterLabel }}
+                {{ 'Status:' | t }} {{ statusFilterLabel | t }}
                 <mat-icon matChipRemove>cancel</mat-icon>
             </mat-chip>
         </mat-chip-set>
@@ -43,14 +43,14 @@
                 *matHeaderCellDef
                 mat-sort-header
             >
-                Name
+                {{ 'Name' | t }}
             </th>
             <td
                 class="widget-list__table-definition"
                 mat-cell
                 *matCellDef="let element"
             >
-                {{ element.name }}
+                <button type="button" mat-button [routerLink]="['/widgets', element.id]" (click)="$event.stopPropagation()">{{ element.name }}</button>
             </td>
         </ng-container>
 
@@ -61,7 +61,7 @@
                 *matHeaderCellDef
                 mat-sort-header
             >
-                Description
+                {{ 'Description' | t }}
             </th>
             <td
                 class="widget-list__table-definition"
@@ -78,7 +78,7 @@
                 mat-header-cell
                 *matHeaderCellDef
             >
-                Schedule
+                {{ 'Schedule' | t }}
             </th>
             <td
                 class="widget-list__table-definition"
@@ -87,7 +87,7 @@
             >
                 <span class="widget-list__schedule" [class.widget-list__schedule--manual]="!element.schedule">
                     <mat-icon>{{ element.schedule ? 'schedule' : 'touch_app' }}</mat-icon>
-                    {{ formatSchedule(element.schedule) }}
+                    {{ formatSchedule(element.schedule) | t }}
                 </span>
             </td>
         </ng-container>
@@ -116,7 +116,7 @@
                 *matHeaderCellDef
                 mat-sort-header
             >
-                Status
+                {{ 'Status' | t }}
             </th>
             <td
                 class="widget-list__table-definition"
@@ -126,10 +126,10 @@
                 <span
                     class="status-badge"
                     [ngClass]="getStatusConfig(element.status).cssClass"
-                    [matTooltip]="getStatusConfig(element.status).tooltip"
+                    [matTooltip]="getStatusConfig(element.status).tooltip | t"
                 >
                     <mat-icon class="status-badge__icon">{{ getStatusConfig(element.status).icon }}</mat-icon>
-                    <span class="status-badge__label">{{ getStatusConfig(element.status).label }}</span>
+                    <span class="status-badge__label">{{ getStatusConfig(element.status).label | t }}</span>
                 </span>
             </td>
         </ng-container>
@@ -141,14 +141,14 @@
                 *matHeaderCellDef
                 mat-sort-header
             >
-                Created At
+                {{ 'Created At' | t }}
             </th>
             <td
                 class="widget-list__table-definition"
                 mat-cell
                 *matCellDef="let element"
             >
-                {{ element.createdAt | date : 'medium' }}
+                {{ element.createdAt | localizedDate: 'medium' }}
             </td>
         </ng-container>
 
@@ -158,7 +158,7 @@
                 mat-header-cell
                 *matHeaderCellDef
             >
-                Actions
+                {{ 'Actions' | t }}
             </th>
             <td
                 class="widget-list__table-definition"
@@ -170,8 +170,8 @@
                         <button
                             mat-icon-button
                             class="widget-list__table-definition-actions-duplicate"
-                            matTooltip="Duplicate"
-                            [attr.aria-label]="'Duplicate ' + element.name"
+                            [matTooltip]="'Duplicate' | t"
+                            [attr.aria-label]="('Duplicate' | t) + ' ' + element.name"
                             (click)="onDuplicate(element)"
                         >
                             <mat-icon>content_copy</mat-icon>
@@ -180,8 +180,8 @@
                     <button
                         mat-icon-button
                         class="widget-list__table-definition-actions-export"
-                        matTooltip="Export"
-                        [attr.aria-label]="'Export ' + element.name"
+                        [matTooltip]="'Export' | t"
+                        [attr.aria-label]="('Export' | t) + ' ' + element.name"
                         (click)="onExport(element)"
                     >
                         <mat-icon>download</mat-icon>
@@ -190,8 +190,8 @@
                         <button
                             mat-icon-button
                             class="widget-list__table-definition-actions-edit"
-                            matTooltip="Edit"
-                            [attr.aria-label]="'Edit ' + element.name"
+                            [matTooltip]="'Edit' | t"
+                            [attr.aria-label]="('Edit' | t) + ' ' + element.name"
                             (click)="onEdit(element)"
                         >
                             <mat-icon>edit</mat-icon>
@@ -199,8 +199,8 @@
                         <button
                             mat-icon-button
                             class="widget-list__table-definition-actions-delete"
-                            matTooltip="Delete"
-                            [attr.aria-label]="'Delete ' + element.name"
+                            [matTooltip]="'Delete' | t"
+                            [attr.aria-label]="('Delete' | t) + ' ' + element.name"
                             (click)="onDelete(element)"
                         >
                             <mat-icon>delete</mat-icon>
@@ -218,16 +218,16 @@
                 @if (dataSource.filter) {
                     <div class="widget-list__empty-content">
                         <mat-icon>search_off</mat-icon>
-                        <span>No widgets match "{{ dataSource.filter }}"</span>
+                        <span>{{ 'No widgets match your search.' | t }} ({{ dataSource.filter }})</span>
                     </div>
                 } @else {
                     <div class="widget-list__empty-content">
                         <mat-icon>widgets</mat-icon>
-                        <span>No widgets yet</span>
+                        <span>{{ 'No widgets yet' | t }}</span>
                         @if (canWrite) {
                             <button mat-stroked-button color="primary" (click)="onAddClick()">
                                 <mat-icon>add</mat-icon>
-                                Create your first widget
+                                {{ 'Create your first widget' | t }}
                             </button>
                         }
                     </div>
@@ -239,7 +239,7 @@
     <mat-paginator
         [pageSizeOptions]="[5, 10, 20]"
         showFirstLastButtons
-        aria-label="Select a page"
+        [attr.aria-label]="'Select a page' | t"
     >
     </mat-paginator>
     }

@@ -4,6 +4,7 @@ import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { AppConfigService } from '../app-config/app-config.service';
 import { ApiService } from '../api/api.service';
+import { WorkspaceContextService } from '../workspace/workspace-context.service';
 
 export type Role = 'ADMIN' | 'OPERATOR' | 'VIEWER';
 
@@ -58,7 +59,8 @@ export class AuthService {
     constructor(
         private readonly apiService: ApiService,
         private readonly router: Router,
-        private readonly appConfigService: AppConfigService
+        private readonly appConfigService: AppConfigService,
+        private readonly workspace: WorkspaceContextService
     ) {
         this.apiURLUserLogin = this.appConfigService.get('APP_LOGIN_URL');
         this.apiURLUserRegister = this.appConfigService.get('APP_REGISTER_URL');
@@ -105,6 +107,7 @@ export class AuthService {
     }
 
     public logout(): void {
+        this.workspace.clear();
         this.removeStorageItem(this.TOKEN_KEY);
         this.removeStorageItem(this.USER_DATA_KEY);
         sessionStorage.removeItem(this.SESSION_EXPIRY_KEY);
@@ -168,6 +171,7 @@ export class AuthService {
             this.authToken = user.token;
             this.setStorageItem(this.TOKEN_KEY, user.token);
             this.setStorageItem(this.USER_DATA_KEY, JSON.stringify(data));
+            this.workspace.setUser(user.id);
             this.setSessionExpiry();
             this.isAuthenticated = true;
         } else {
@@ -217,11 +221,21 @@ export class AuthService {
      * ADMIN > OPERATOR > VIEWER hierarchy.
      */
     public hasRole(minimum: Role): boolean {
-        const role = this.getCurrentUserRole();
+        // Organization membership is independent from the user's global role.
+        // Until the workspace is validated, fail closed rather than grant global privileges.
+        const role = this.workspace.active?.role;
         if (!role) {
             return false;
         }
         return ROLE_RANK[role] >= ROLE_RANK[minimum];
+    }
+
+    /** Global account privilege, for user administration and organization creation only. */
+    public hasGlobalRole(minimum: Role): boolean {
+        // The bootstrap query's personal workspace carries the freshly verified
+        // account role, even when the selected resource workspace is a team.
+        const role = this.workspace.globalRole;
+        return !!role && ROLE_RANK[role] >= ROLE_RANK[minimum];
     }
 
     private setStorageItem(key: string, value: string): void {

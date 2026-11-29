@@ -1,4 +1,5 @@
-import { Component, Input, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, OnChanges, SimpleChanges } from '@angular/core';
+import { Component, Input, OnInit, OnDestroy, ViewChild, ChangeDetectorRef, OnChanges, SimpleChanges, inject } from '@angular/core';
+import { I18nService } from '../../../../shared/i18n/i18n.service';
 import { Subject, interval } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ChartConfiguration, ChartData } from 'chart.js';
@@ -12,6 +13,8 @@ import { MetricsService } from '../../../../shared/services/metrics/metrics.serv
     styleUrls: ['./line-chart-widget.component.scss'],
 })
 export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
+    private readonly i18n = inject(I18nService);
+    private timestamps: (string | Date)[] = [];
     @Input() deviceId: string;
     @Input() metricNames: string[] | null = null;
     @Input() timeRange: 'hour' | 'day' | 'week' = 'hour';
@@ -89,6 +92,10 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
     ) {}
 
     ngOnInit(): void {
+        this.i18n.locale$.pipe(takeUntil(this.destroy$)).subscribe(() => {
+            this.chartData.labels = this.timestamps.map(timestamp => new Date(timestamp).toLocaleTimeString(this.i18n.locale));
+            this.chart?.update();
+        });
         if (!this.showLegend && this.chartOptions?.plugins?.legend) {
             this.chartOptions.plugins.legend.display = false;
         }
@@ -141,7 +148,8 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
         unit?: string | null;
         recordedAt: string | Date;
     }): void {
-        const label = new Date(metric.recordedAt).toLocaleTimeString();
+        this.timestamps.push(metric.recordedAt);
+        const label = new Date(metric.recordedAt).toLocaleTimeString(this.i18n.locale);
 
         let dataset = this.chartData.datasets.find(
             (d) => (d.label || '').startsWith(metric.metricName)
@@ -168,6 +176,7 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
         const MAX_POINTS = 500;
         if ((this.chartData.labels as string[]).length > MAX_POINTS) {
             (this.chartData.labels as string[]).shift();
+            this.timestamps.shift();
             this.chartData.datasets.forEach((d) => (d.data as number[]).shift());
         }
 
@@ -236,14 +245,14 @@ export class LineChartWidgetComponent implements OnInit, OnDestroy, OnChanges {
 
     private updateChart(series: any[]): void {
         if (!series || series.length === 0) {
+            this.timestamps = [];
             this.chartData = { labels: [], datasets: [] };
             return;
         }
 
         // Use first series for labels (timestamps)
-        const labels = series[0]?.dataPoints?.map((dp: any) =>
-            new Date(dp.recordedAt).toLocaleTimeString()
-        ) || [];
+        this.timestamps = series[0]?.dataPoints?.map((dp: { recordedAt: string }) => dp.recordedAt) || [];
+        const labels = this.timestamps.map(timestamp => new Date(timestamp).toLocaleTimeString(this.i18n.locale));
 
         const datasets = series.map((s, index) => ({
             label: `${s.metricName}${s.unit ? ` (${s.unit})` : ''}`,

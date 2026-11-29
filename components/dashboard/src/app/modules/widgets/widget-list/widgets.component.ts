@@ -233,7 +233,7 @@ export class WidgetsComponent implements OnInit {
                     this.widgetService.getAll().subscribe((widgetList) => {
                         this.dataSource.data = widgetList;
                     });
-                    this.toast.showSuccess(`Widget "${widget.name}" duplicated`);
+                    this.toast.showSuccess('Widget "{name}" duplicated', undefined, { name: widget.name });
                 }
             },
             error: () => this.toast.showError('Failed to duplicate widget'),

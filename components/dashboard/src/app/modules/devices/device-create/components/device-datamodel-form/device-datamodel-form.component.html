@@ -1,10 +1,10 @@
 <div class="datamodel-form">
   <mat-form-field appearance="outline" class="full-width">
-    <mat-label>Data Model</mat-label>
+    <mat-label>{{ 'Data model' | t }}</mat-label>
     <input matInput
            [formControl]="$any(form.get('dataModel'))"
            [matAutocomplete]="auto"
-           placeholder="Select or search data model">
+           [placeholder]="'Select or search data model' | t">
     <mat-autocomplete #auto="matAutocomplete"
                       [displayWith]="displayDataModel"
                       (optionSelected)="onDataModelSelected($event)">
@@ -17,10 +17,10 @@
 
   <div class="schema-preview" *ngIf="form.get('dataModel')?.value">
     <div class="preview-header">
-      <h4>Schema Preview</h4>
+      <h4>{{ 'Schema preview' | t }}</h4>
       <mat-button-toggle-group [(value)]="mode">
         <mat-button-toggle value="code" (click)="onCodeToggleClick()">
-          <mat-icon>code</mat-icon> Code
+          <mat-icon>code</mat-icon> {{ 'Code' | t }}
         </mat-button-toggle>
         <mat-button-toggle value="ui" (click)="onUiToggleClick()">
           <mat-icon>account_tree</mat-icon> UI

@@ -1,6 +1,20 @@
 /* You can add global styles to this file, and also import other style files */
 @use 'styles/tokens';
 
+.operations-panel { padding: 20px; background: var(--app-surface); border: 1px solid var(--app-border); border-radius: var(--app-radius); }
+.operations-page { padding: 24px; overflow: auto; }
+.operations-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
+.operations-toolbar h2 { margin: 0; flex: 1; }
+.operations-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+.operations-table-scroll { overflow: auto; }
+.operations-table { width: 100%; border-collapse: collapse; text-align: left; }
+.operations-table th, .operations-table td { padding: 12px; border-bottom: 1px solid var(--app-border); overflow-wrap: anywhere; }
+.operations-table th { color: var(--app-text-muted); }
+.operations-logs { max-height: 400px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; background: var(--app-surface-2); }
+.operations-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.operations-error { color: var(--app-danger); }
+:focus-visible { outline: 3px solid var(--app-accent); outline-offset: 3px; }
+
 html,
 body {
     height: 100%;
@@ -81,4 +95,3 @@ router-outlet + * {
         color: var(--app-text-muted) !important;
     }
 }
-

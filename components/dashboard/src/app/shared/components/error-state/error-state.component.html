@@ -1,8 +1,8 @@
 <div class="error-state" role="alert">
     <mat-icon class="error-state__icon" aria-hidden="true">{{ icon }}</mat-icon>
-    <h3 class="error-state__title">{{ title }}</h3>
+    <h3 class="error-state__title">{{ title | t }}</h3>
     @if (message) {
-        <p class="error-state__message">{{ message }}</p>
+        <p class="error-state__message">{{ message | t }}</p>
     }
     @if (retry) {
         <button
@@ -12,7 +12,7 @@
             (click)="onRetry()"
         >
             <mat-icon>refresh</mat-icon>
-            {{ retryText }}
+            {{ retryText | t }}
         </button>
     }
 </div>

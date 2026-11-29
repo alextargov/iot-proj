@@ -6,12 +6,12 @@
     } @else if (error) {
         <div class="error">
             <mat-icon>error</mat-icon>
-            <span>{{ error }}</span>
+            <span>{{ error | t }}</span>
         </div>
     } @else if (!hasData) {
         <div class="no-data">
             <mat-icon>speed</mat-icon>
-            <span>No data yet</span>
+            <span>{{ 'No data yet' | t }}</span>
         </div>
     } @else {
         <div class="gauge-container">

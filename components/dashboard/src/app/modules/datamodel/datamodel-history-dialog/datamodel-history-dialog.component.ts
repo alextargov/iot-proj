@@ -68,8 +68,10 @@ export class DataModelHistoryDialogComponent implements OnInit {
     public onRestoreClick(version: DataModelVersionInfoFragment): void {
         this.confirm
             .open({
-                title: `Restore to version ${version.versionNumber}?`,
-                message: `This will create a new version with the schema from v${version.versionNumber}. Current data is not lost — it stays in history.`,
+                title: 'Restore to version {version}?',
+                titleParams: { version: version.versionNumber },
+                message: 'This will create a new version with the schema from v{version}. Current data is not lost — it stays in history.',
+                messageParams: { version: version.versionNumber },
                 confirmText: 'Restore',
             })
             .subscribe((confirmed) => {
@@ -81,7 +83,7 @@ export class DataModelHistoryDialogComponent implements OnInit {
                     .subscribe({
                         next: () => {
                             this.toast.showSuccess(
-                                `Restored to version ${version.versionNumber}`
+                                'Restored to version {version}', undefined, { version: version.versionNumber }
                             );
                             this.dialogRef.close(true); // Signal refresh needed
                         },

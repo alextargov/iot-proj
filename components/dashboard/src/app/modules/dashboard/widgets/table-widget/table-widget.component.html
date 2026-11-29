@@ -6,29 +6,29 @@
     } @else if (error) {
         <div class="error">
             <mat-icon>error</mat-icon>
-            <span>{{ error }}</span>
+            <span>{{ error | t }}</span>
         </div>
     } @else if (dataSource.length === 0) {
         <div class="empty">
             <mat-icon>inbox</mat-icon>
-            <span>No data available</span>
+            <span>{{ 'No data available' | t }}</span>
         </div>
     } @else {
         <div class="table-container">
             <table mat-table [dataSource]="dataSource" class="metrics-table">
                 <ng-container matColumnDef="metricName">
-                    <th mat-header-cell *matHeaderCellDef>Metric</th>
+                    <th mat-header-cell *matHeaderCellDef>{{ 'Metric' | t }}</th>
                     <td mat-cell *matCellDef="let element">{{ element.metricName }}</td>
                 </ng-container>
 
                 <ng-container matColumnDef="metricValue">
-                    <th mat-header-cell *matHeaderCellDef>Value</th>
+                    <th mat-header-cell *matHeaderCellDef>{{ 'Value' | t }}</th>
                     <td mat-cell *matCellDef="let element">{{ formatValue(element.metricValue, element.unit) }}</td>
                 </ng-container>
 
                 <ng-container matColumnDef="recordedAt">
-                    <th mat-header-cell *matHeaderCellDef>Time</th>
-                    <td mat-cell *matCellDef="let element">{{ formatTimestamp(element.recordedAt) }}</td>
+                    <th mat-header-cell *matHeaderCellDef>{{ 'Time' | t }}</th>
+                    <td mat-cell *matCellDef="let element">{{ element.recordedAt | localizedDate: 'short' }}</td>
                 </ng-container>
 
                 <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>

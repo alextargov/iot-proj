@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject } from '@angular/core';
+import { I18nService } from '../../../shared/i18n/i18n.service';
 import {
     UntypedFormBuilder,
     UntypedFormGroup,
@@ -51,6 +52,7 @@ interface SchemaField {
     styleUrls: ['./datamodel-create.component.scss'],
 })
 export class DatamodelCreateComponent implements OnInit, HasUnsavedChanges {
+    private readonly i18n = inject(I18nService);
     private defaultSchema =
         '{\n  "type": "object",\n  "properties": {\n    "temperature": { "type": "number" },\n    "humidity": { "type": "number" },\n    "deviceId": { "type": "string" }\n  },\n  "required": ["temperature", "humidity"]\n}';
 
@@ -285,7 +287,7 @@ export class DatamodelCreateComponent implements OnInit, HasUnsavedChanges {
             if (!code.trim()) {
                 markers.push({
                     severity: monacoInstance.MarkerSeverity.Error,
-                    message: 'Code cannot be empty.',
+                    message: this.i18n.message('Code cannot be empty.'),
                     startLineNumber: 1,
                     startColumn: 1,
                     endLineNumber: 1,

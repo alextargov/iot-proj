@@ -13,14 +13,18 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatPaginatorModule } from '@angular/material/paginator';
 import { MatSortModule } from '@angular/material/sort';
+import { MatTooltipModule } from '@angular/material/tooltip';
 
 import { AdminRoutingModule } from './admin-routing.module';
 import { AdminComponent } from './admin.component';
+import { AuditLogComponent } from './audit-log/audit-log.component';
+import { I18nModule } from '../../shared/i18n/i18n.module';
 
 @NgModule({
-    declarations: [AdminComponent],
+    declarations: [AdminComponent, AuditLogComponent],
     imports: [
         CommonModule,
+        I18nModule,
         FormsModule,
         AdminRoutingModule,
         MatCardModule,
@@ -34,6 +38,7 @@ import { AdminComponent } from './admin.component';
         MatSelectModule,
         MatPaginatorModule,
         MatSortModule,
+        MatTooltipModule,
     ],
 })
 export class AdminModule {}

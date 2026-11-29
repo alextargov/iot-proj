@@ -1,0 +1,25 @@
+<div class="operations-page">
+    <h1>{{ 'Device simulators' | t }}</h1>
+    <p>{{ 'Simulators emit metrics for existing devices; they do not create hardware.' | t }}</p>
+    <div class="operations-toolbar"><button mat-stroked-button (click)="refresh()" [disabled]="loading">{{ 'Refresh' | t }}</button>@if (canWrite) { <button mat-flat-button (click)="configure()" [disabled]="loading || error">{{ 'Configure simulator' | t }}</button> }</div>
+    @if (loading) { <p role="status">{{ 'Loading…' | t }}</p> }
+    @if (error) { <p role="alert">{{ 'Failed to load data. Please try again.' | t }}</p> }
+    @if (mutationError) { <p role="alert">{{ 'Could not save changes. Please try again.' | t }}</p> }
+    @if (!loading && !error && !simulators.length) { <p>{{ 'No entries yet' | t }}</p> }
+    <div class="operations-grid">@for (s of simulators; track s.id) {
+        <section class="operations-panel" [attr.aria-label]="s.name"><h2>{{ s.name }}</h2><p>{{ deviceName(s.deviceId) }}</p><dl>
+            <dt>{{ 'Status' | t }}</dt><dd>{{ s.state | t }}</dd><dt>{{ 'Metric name' | t }}</dt><dd>{{ s.metricName }} {{ s.unit }}</dd>
+            <dt>{{ 'Pattern' | t }}</dt><dd>{{ s.pattern | t }} · {{ s.minValue }}–{{ s.maxValue }}</dd>
+            <dt>{{ 'Interval (seconds)' | t }}</dt><dd>{{ s.intervalSeconds }}</dd><dt>{{ 'Samples emitted' | t }}</dt><dd>{{ s.sampleCount }}</dd>
+            <dt>{{ 'Last run' | t }}</dt><dd>{{ s.lastRunAt ? (s.lastRunAt | date: 'medium': undefined: i18n.locale) : '—' }}</dd>
+            @if (s.lastError) { <dt>{{ 'Last error' | t }}</dt><dd class="operations-error">{{ s.lastError }}</dd> }
+        </dl>
+        @if (canWrite) { <div class="operations-toolbar">
+            <button mat-stroked-button (click)="setState(s, states.Running)" [disabled]="busy.has(s.id) || s.state === states.Running">{{ 'Start' | t }}</button>
+            <button mat-stroked-button (click)="setState(s, states.Paused)" [disabled]="busy.has(s.id) || s.state !== states.Running">{{ 'Pause' | t }}</button>
+            <button mat-stroked-button (click)="setState(s, states.Stopped)" [disabled]="busy.has(s.id) || s.state === states.Stopped">{{ 'Stop' | t }}</button>
+            <button mat-button (click)="configure(s)" [disabled]="busy.has(s.id)">{{ 'Edit' | t }}</button><button mat-button (click)="remove(s)" [disabled]="busy.has(s.id)">{{ 'Delete' | t }}</button>
+        </div> }
+        </section>
+    }</div>
+</div>
