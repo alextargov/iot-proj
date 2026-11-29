@@ -7,6 +7,7 @@ import (
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pagination"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/repo"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/resource"
 )
@@ -35,6 +36,7 @@ type repository struct {
 	pageableQuerier       repo.PageableQuerier
 	pageableQuerierGlobal repo.PageableQuerierGlobal
 	updaterGlobal         repo.UpdaterGlobal
+	statusUpdater         repo.Updater
 	deleterGlobal         repo.DeleterGlobal
 	deleter               repo.Deleter
 	listerGlobal          repo.ListerGlobal
@@ -51,6 +53,7 @@ func NewRepository(converter EntityConverter) *repository {
 		pageableQuerier:       repo.NewPageableQuerierWithEmbeddedTenant(tableName, tenantColumn, tableColumns),
 		pageableQuerierGlobal: repo.NewPageableQuerierGlobal(resource.Device, tableName, tableColumns),
 		updaterGlobal:         repo.NewUpdaterGlobal(resource.Device, tableName, updatableTableColumns, idTableColumns),
+		statusUpdater:         repo.NewTenantScopedUpdater(tableName, []string{"status", "updated_at"}, tenantColumn, idTableColumns),
 		deleterGlobal:         repo.NewDeleterGlobal(resource.Device, tableName),
 		deleter:               repo.NewDeleter(tableName),
 		listerGlobal:          repo.NewListerGlobal(resource.Device, tableName, tableColumns),
@@ -161,6 +164,19 @@ func (r *repository) Update(ctx context.Context, model model.Device) error {
 	entity.UpdatedAt = &now
 
 	return r.updaterGlobal.UpdateSingleGlobal(ctx, entity)
+}
+
+// UpdateStatus changes only operational status and its timestamp, preserving
+// concurrent configuration and credential changes. Scope comes from the caller,
+// not from a previously fetched device snapshot.
+func (r *repository) UpdateStatus(ctx context.Context, id string, status model.DeviceStatus) error {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	entity := &Entity{ID: id, Status: string(status), UpdatedAt: &now}
+	return r.statusUpdater.UpdateSingle(ctx, resource.Device, tnt, entity)
 }
 
 // Delete missing godoc

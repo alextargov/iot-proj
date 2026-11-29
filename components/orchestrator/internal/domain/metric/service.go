@@ -4,9 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/access"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
+	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
 	"github.com/pkg/errors"
 )
 
@@ -75,8 +77,36 @@ func (s *service) SetMetricPublisher(publisher MetricPublisher) {
 	s.metricPublisher = publisher
 }
 
+func (s *service) requireEffectTransaction(ctx context.Context) error {
+	if s.metricPublisher != nil || s.alertEvaluator != nil || s.ruleEvaluator != nil {
+		return persistence.RequireAfterCommit(ctx)
+	}
+	return nil
+}
+
+func (s *service) publishAfterCommit(ctx context.Context, metric model.DeviceMetric) error {
+	if s.metricPublisher == nil {
+		return nil
+	}
+	// Snapshot the event, not a pointer to the model returned to the caller.
+	if metric.Unit != nil {
+		unit := *metric.Unit
+		metric.Unit = &unit
+	}
+	publisher := s.metricPublisher
+	return persistence.AfterCommit(ctx, func(context.Context) {
+		publisher.Publish(metric.DeviceID, &metric)
+	})
+}
+
 // RecordMetric records a single metric
 func (s *service) RecordMetric(ctx context.Context, input model.DeviceMetricInput) (*model.DeviceMetric, error) {
+	if err := s.requireEffectTransaction(ctx); err != nil {
+		return nil, err
+	}
+	if err := access.Require(ctx, "Device", input.DeviceID); err != nil {
+		return nil, err
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, "while loading tenant from context")
@@ -106,18 +136,18 @@ func (s *service) RecordMetric(ctx context.Context, input model.DeviceMetricInpu
 
 	if s.alertEvaluator != nil {
 		if err = s.alertEvaluator.EvaluateMetric(ctx, metric); err != nil {
-			logger.C(ctx).Warnf("Alert evaluation failed for metric %s: %v", metric.ID, err)
+			return nil, errors.Wrap(err, "while evaluating alerts")
 		}
 	}
 
 	if s.ruleEvaluator != nil {
 		if err = s.ruleEvaluator.EvaluateMetric(ctx, metric); err != nil {
-			logger.C(ctx).Warnf("Rule evaluation failed for metric %s: %v", metric.ID, err)
+			return nil, errors.Wrap(err, "while evaluating automation rules")
 		}
 	}
 
-	if s.metricPublisher != nil {
-		s.metricPublisher.Publish(metric.DeviceID, &metric)
+	if err := s.publishAfterCommit(ctx, metric); err != nil {
+		return nil, err
 	}
 
 	return &metric, nil
@@ -125,6 +155,17 @@ func (s *service) RecordMetric(ctx context.Context, input model.DeviceMetricInpu
 
 // RecordMetrics records multiple metrics in batch
 func (s *service) RecordMetrics(ctx context.Context, inputs []model.DeviceMetricInput) error {
+	if err := s.requireEffectTransaction(ctx); err != nil {
+		return err
+	}
+	if len(inputs) < 1 || len(inputs) > 1000 {
+		return errors.New("provide between 1 and 1000 metrics")
+	}
+	for _, input := range inputs {
+		if err := access.Require(ctx, "Device", input.DeviceID); err != nil {
+			return err
+		}
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return errors.Wrap(err, "while loading tenant from context")
@@ -157,9 +198,9 @@ func (s *service) RecordMetrics(ctx context.Context, inputs []model.DeviceMetric
 		return err
 	}
 
-	if s.metricPublisher != nil {
-		for i := range metrics {
-			s.metricPublisher.Publish(metrics[i].DeviceID, &metrics[i])
+	for _, metric := range metrics {
+		if err := s.publishAfterCommit(ctx, metric); err != nil {
+			return err
 		}
 	}
 
@@ -168,6 +209,12 @@ func (s *service) RecordMetrics(ctx context.Context, inputs []model.DeviceMetric
 
 // RecordMetricWithTenant records a metric with explicit tenant (for REST API)
 func (s *service) RecordMetricWithTenant(ctx context.Context, input model.DeviceMetricInput, tenantID string) (*model.DeviceMetric, error) {
+	if err := s.requireEffectTransaction(ctx); err != nil {
+		return nil, err
+	}
+	if err := access.RequireTenant(ctx, "Device", input.DeviceID, tenantID); err != nil {
+		return nil, err
+	}
 	id := s.uuidService.Generate()
 	recordedAt := time.Now()
 	if input.RecordedAt != nil {
@@ -192,12 +239,12 @@ func (s *service) RecordMetricWithTenant(ctx context.Context, input model.Device
 
 	if s.alertEvaluator != nil {
 		if err := s.alertEvaluator.EvaluateMetric(ctx, metric); err != nil {
-			logger.C(ctx).Warnf("Alert evaluation failed for metric %s: %v", metric.ID, err)
+			return nil, errors.Wrap(err, "while evaluating alerts")
 		}
 	}
 
-	if s.metricPublisher != nil {
-		s.metricPublisher.Publish(metric.DeviceID, &metric)
+	if err := s.publishAfterCommit(ctx, metric); err != nil {
+		return nil, err
 	}
 
 	return &metric, nil
@@ -205,18 +252,27 @@ func (s *service) RecordMetricWithTenant(ctx context.Context, input model.Device
 
 // GetDeviceMetrics retrieves metrics for a device
 func (s *service) GetDeviceMetrics(ctx context.Context, deviceID string, filter model.MetricFilter) ([]*model.DeviceMetric, error) {
+	if err := access.Require(ctx, "Device", deviceID); err != nil {
+		return nil, err
+	}
 	logger.C(ctx).Debugf("Getting metrics for device %s", deviceID)
 	return s.metricRepo.GetByDeviceID(ctx, deviceID, filter)
 }
 
 // GetAggregatedMetrics retrieves aggregated metrics for a device
 func (s *service) GetAggregatedMetrics(ctx context.Context, deviceID string, aggregationType string, filter model.MetricFilter) (*model.AggregatedMetric, error) {
+	if err := access.Require(ctx, "Device", deviceID); err != nil {
+		return nil, err
+	}
 	logger.C(ctx).Debugf("Getting aggregated metrics for device %s (type: %s)", deviceID, aggregationType)
 	return s.metricRepo.GetAggregated(ctx, deviceID, aggregationType, filter)
 }
 
 // GetMetricSeries retrieves metrics grouped by metric name
 func (s *service) GetMetricSeries(ctx context.Context, deviceID string, metricNames []string, filter model.MetricFilter) ([]*model.MetricSeries, error) {
+	if err := access.Require(ctx, "Device", deviceID); err != nil {
+		return nil, err
+	}
 	logger.C(ctx).Debugf("Getting metric series for device %s", deviceID)
 
 	// If no specific metric names provided, get all unique names
@@ -254,6 +310,9 @@ func (s *service) GetMetricSeries(ctx context.Context, deviceID string, metricNa
 
 // DeleteByDeviceID deletes all metrics for a device
 func (s *service) DeleteByDeviceID(ctx context.Context, deviceID string) error {
+	if err := access.Require(ctx, "Device", deviceID); err != nil {
+		return err
+	}
 	logger.C(ctx).Debugf("Deleting metrics for device %s", deviceID)
 	return s.metricRepo.DeleteByDeviceID(ctx, deviceID)
 }

@@ -11,6 +11,8 @@ type Entity struct {
 	Name           string         `db:"name"`
 	Description    sql.NullString `db:"description"`
 	Status         string         `db:"status"`
+	Code           string         `db:"code"`
+	Workspace      string         `db:"workspace"`
 	Schedule       sql.NullString `db:"schedule"`
 	LastExecutedAt *time.Time     `db:"last_executed_at"`
 	CreatedAt      *time.Time     `db:"created_at"`

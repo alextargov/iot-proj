@@ -2,11 +2,13 @@ package widget
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/k8s"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pagination"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/graphql"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
@@ -44,6 +46,10 @@ type CronScheduler interface {
 	RemoveJob(ctx context.Context, widgetID string)
 }
 
+type ExecutionService interface {
+	Trigger(ctx context.Context, widgetID, trigger string, app *k8s.Application) (*model.Widget, error)
+}
+
 type Resolver struct {
 	transact        persistence.Transactioner
 	widgetSvc       WidgetSvc
@@ -51,6 +57,19 @@ type Resolver struct {
 	widgetConverter WidgetConverter
 	scheduler       k8s.Scheduler
 	cronScheduler   CronScheduler
+	executions      ExecutionService
+}
+
+func (r *Resolver) SetExecutionService(service ExecutionService) { r.executions = service }
+func (r *Resolver) SetHostService(service HostSvc)               { r.hostSvc = service }
+
+func (r *Resolver) scheduleExecution(ctx context.Context, application *k8s.Application) error {
+	if r.executions != nil {
+		_, err := r.executions.Trigger(ctx, application.WidgetID, "UPDATE", application)
+		return err
+	}
+	_, err := r.scheduler.Schedule(ctx, application)
+	return err
 }
 
 func NewResolver(transact persistence.Transactioner, widgetSvc WidgetSvc, widgetConverter WidgetConverter, scheduler k8s.Scheduler, cronScheduler CronScheduler) *Resolver {
@@ -61,6 +80,26 @@ func NewResolver(transact persistence.Transactioner, widgetSvc WidgetSvc, widget
 		scheduler:       scheduler,
 		cronScheduler:   cronScheduler,
 	}
+}
+
+// loadLegacySource never lets a stale CR overwrite stored source, including an
+// unfinished save with only a workspace. Read fallback does not mutate the DB.
+func (r *Resolver) loadLegacySource(ctx context.Context, id string, widget *model.Widget) error {
+	if widget.Code != "" || widget.Workspace != "" {
+		return nil
+	}
+	if r.scheduler == nil {
+		return fmt.Errorf("widget has no Application source")
+	}
+	app, err := r.scheduler.GetApplication(ctx, id)
+	if err != nil {
+		return fmt.Errorf("cannot load widget source: %w", err)
+	}
+	if app == nil {
+		return fmt.Errorf("widget has no Application source")
+	}
+	widget.Code, widget.Workspace = app.SourceCode, app.Workspace
+	return nil
 }
 
 func (r *Resolver) Widgets(ctx context.Context) ([]*graphql.Widget, error) {
@@ -144,20 +183,13 @@ func (r *Resolver) Widget(ctx context.Context, id string) (*graphql.Widget, erro
 		return nil, err
 	}
 
-	result := r.widgetConverter.ToGraphQL(widget)
-
-	// code/workspace are not persisted in the DB — they live on the Application
-	// CR. Populate them for the single-widget view (e.g. the edit form) on a
-	// best-effort basis; a missing CR or an unreachable cluster must not fail
-	// the query.
-	if app, appErr := r.scheduler.GetApplication(ctx, id); appErr != nil {
+	// Only legacy rows need a cluster read. Missing CRs and unavailable clusters
+	// must not prevent opening an unfinished or database-only widget.
+	if appErr := r.loadLegacySource(ctx, id, widget); appErr != nil {
 		logger.C(ctx).Warnf("could not load Application CR for widget %s: %v", id, appErr)
-	} else if app != nil {
-		result.Code = app.SourceCode
-		result.Workspace = app.Workspace
 	}
 
-	return result, nil
+	return r.widgetConverter.ToGraphQL(widget), nil
 }
 
 func (r *Resolver) CreateWidget(ctx context.Context, input graphql.WidgetInput) (*graphql.Widget, error) {
@@ -192,7 +224,7 @@ func (r *Resolver) CreateWidget(ctx context.Context, input graphql.WidgetInput) 
 		Workspace:  convertedIn.Workspace,
 	}
 
-	if _, err = r.scheduler.Schedule(ctx, application); err != nil {
+	if err = r.scheduleExecution(ctx, application); err != nil {
 		logger.C(ctx).Errorf("error while scheduling Application for widget %s: %v", id, err)
 		// The widget was created successfully; the Application CR will be
 		// reconciled once the cluster is reachable.
@@ -239,7 +271,7 @@ func (r *Resolver) UpdateWidget(ctx context.Context, id string, input graphql.Wi
 		Workspace:  convertedIn.Workspace,
 	}
 
-	if _, err = r.scheduler.Schedule(ctx, application); err != nil {
+	if err = r.scheduleExecution(ctx, application); err != nil {
 		logger.C(ctx).Errorf("error while scheduling Application for updated widget %s: %v", id, err)
 		// The widget was updated successfully; the Application CR will be
 		// reconciled once the cluster is reachable.
@@ -255,11 +287,7 @@ func (r *Resolver) UpdateWidget(ctx context.Context, id string, input graphql.Wi
 		}
 	}
 
-	result := r.widgetConverter.ToGraphQL(widget)
-	result.Code = convertedIn.Code
-	result.Workspace = convertedIn.Workspace
-
-	return result, nil
+	return r.widgetConverter.ToGraphQL(widget), nil
 }
 
 func (r *Resolver) CloneWidget(ctx context.Context, id string) (*graphql.Widget, error) {
@@ -281,31 +309,38 @@ func (r *Resolver) CloneWidget(ctx context.Context, id string) (*graphql.Widget,
 		return nil, err
 	}
 
+	// Clone already copies database source. For a legacy source widget only,
+	// carry the CR fallback into the clone's row before committing the save.
+	if widget.Code == "" && widget.Workspace == "" {
+		if appErr := r.loadLegacySource(ctx, id, widget); appErr != nil {
+			logger.C(ctx).Warnf("could not load source Application CR for widget %s: %v", id, appErr)
+		} else if widget.Code != "" || widget.Workspace != "" {
+			if err := r.widgetSvc.Update(ctx, newID, model.WidgetInput{
+				Name:        widget.Name,
+				Description: widget.Description,
+				Status:      widget.Status,
+				Code:        widget.Code,
+				Workspace:   widget.Workspace,
+				DeviceIDs:   widget.DeviceIDs,
+				Schedule:    widget.Schedule,
+			}); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	err = tx.Commit()
 	if err != nil {
 		return nil, err
 	}
 
-	// code/workspace are not stored in the DB, so read them from the source
-	// widget's Application CR to carry them onto the clone. Best-effort: if the
-	// CR is missing or the cluster is unreachable, clone with empty source
-	// rather than failing.
-	sourceCode := widget.Code
-	workspace := widget.Workspace
-	if app, appErr := r.scheduler.GetApplication(ctx, id); appErr != nil {
-		logger.C(ctx).Warnf("could not load source Application CR for widget %s: %v", id, appErr)
-	} else if app != nil {
-		sourceCode = app.SourceCode
-		workspace = app.Workspace
-	}
-
 	application := &k8s.Application{
 		WidgetID:   newID,
-		SourceCode: sourceCode,
-		Workspace:  workspace,
+		SourceCode: widget.Code,
+		Workspace:  widget.Workspace,
 	}
 
-	if _, err = r.scheduler.Schedule(ctx, application); err != nil {
+	if err = r.scheduleExecution(ctx, application); err != nil {
 		logger.C(ctx).Errorf("error while scheduling Application for cloned widget %s: %v", newID, err)
 		// The widget was cloned successfully; the Application CR will be
 		// reconciled once the cluster is reachable.
@@ -325,6 +360,15 @@ func (r *Resolver) CloneWidget(ctx context.Context, id string) (*graphql.Widget,
 // generation so the controller re-runs the build/deploy pipeline — then records
 // the run time, mirroring what the cron scheduler does on a scheduled tick.
 func (r *Resolver) RunWidget(ctx context.Context, id string) (*graphql.Widget, error) {
+	if r.executions != nil {
+		widget, err := r.executions.Trigger(ctx, id, "MANUAL", nil)
+		if err != nil {
+			return nil, err
+		}
+		result := r.widgetConverter.ToGraphQL(widget)
+		result.Code, result.Workspace = widget.Code, widget.Workspace
+		return result, nil
+	}
 	tx, err := r.transact.Begin()
 	if err != nil {
 		return nil, err
@@ -339,21 +383,14 @@ func (r *Resolver) RunWidget(ctx context.Context, id string) (*graphql.Widget, e
 		return nil, err
 	}
 
-	// code/workspace live on the Application CR, not the DB — read them back so
-	// the re-applied spec carries the current source.
-	sourceCode := widget.Code
-	workspace := widget.Workspace
-	if app, appErr := r.scheduler.GetApplication(ctx, id); appErr != nil {
-		logger.C(ctx).Warnf("could not load Application CR for widget %s: %v", id, appErr)
-	} else if app != nil {
-		sourceCode = app.SourceCode
-		workspace = app.Workspace
+	if err := r.loadLegacySource(ctx, id, widget); err != nil {
+		return nil, err
 	}
 
 	application := &k8s.Application{
 		WidgetID:   id,
-		SourceCode: sourceCode,
-		Workspace:  workspace,
+		SourceCode: widget.Code,
+		Workspace:  widget.Workspace,
 	}
 
 	// Unlike create/update/clone (where a scheduling failure is non-fatal
@@ -378,24 +415,49 @@ func (r *Resolver) RunWidget(ctx context.Context, id string) (*graphql.Widget, e
 	}
 
 	widget.LastExecutedAt = &executedAt
-	result := r.widgetConverter.ToGraphQL(widget)
-	result.Code = sourceCode
-	result.Workspace = workspace
-
-	return result, nil
+	return r.widgetConverter.ToGraphQL(widget), nil
 }
 
 func (r *Resolver) DeleteWidget(ctx context.Context, id string) (string, error) {
-	tx, err := r.transact.Begin()
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	tx, err := persistence.BeginContext(ctx, r.transact)
 	if err != nil {
 		return "", err
 	}
 	defer r.transact.RollbackUnlessCommitted(ctx, tx)
 
 	ctx = persistence.SaveToContext(ctx, tx)
-
-	if err := r.hostSvc.DeleteByWidgetID(ctx, id); err != nil {
+	// Validate ownership before deleting hosts or touching a cluster resource.
+	if _, err := r.widgetSvc.GetByID(ctx, id); err != nil {
 		return "", err
+	}
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return "", err
+	}
+	// Serialize deletion with execution submissions before touching Kubernetes.
+	// Keep the widget lock through commit so a queued worker either submits
+	// before cleanup, or observes the deleted row without recreating the CR.
+	if _, err := tx.ExecContext(ctx, `SET LOCAL lock_timeout = '2s'`); err != nil {
+		return "", err
+	}
+	var lockedID string
+	if err := tx.GetContext(ctx, &lockedID, `SELECT id FROM widgets WHERE id=$1 AND tenant_id=$2 FOR UPDATE`, id, tnt); err != nil {
+		return "", err
+	}
+
+	if r.hostSvc != nil {
+		if err := r.hostSvc.DeleteByWidgetID(ctx, id); err != nil {
+			return "", err
+		}
+	}
+	if deleter, ok := r.scheduler.(interface {
+		DeleteApplication(context.Context, string) error
+	}); ok {
+		if err := deleter.DeleteApplication(ctx, id); err != nil {
+			return "", err
+		}
 	}
 
 	if err := r.widgetSvc.Delete(ctx, id); err != nil {

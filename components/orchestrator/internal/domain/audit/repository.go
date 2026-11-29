@@ -10,6 +10,7 @@ import (
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/resource"
+	"github.com/google/uuid"
 )
 
 const (
@@ -47,6 +48,14 @@ func (r *Repository) Create(ctx context.Context, auditLog *model.AuditLog) error
 
 // ListByTenant lists audit logs for a tenant with pagination
 func (r *Repository) ListByTenant(ctx context.Context, tenantID string, first int, afterCursor string) ([]*model.AuditLog, int, error) {
+	if first < 1 || first > 201 {
+		return nil, 0, fmt.Errorf("invalid audit page size")
+	}
+	if afterCursor != "" {
+		if _, err := uuid.Parse(afterCursor); err != nil {
+			return nil, 0, fmt.Errorf("invalid audit cursor")
+		}
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, 0, err
@@ -70,7 +79,7 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID string, first in
 
 	if afterCursor != "" {
 		// Use cursor for pagination - get created_at of cursor item
-		conditions = append(conditions, fmt.Sprintf("(created_at, id) < (SELECT created_at, id FROM %s WHERE id = $%d)", tableName, argIdx))
+		conditions = append(conditions, fmt.Sprintf("(created_at, id) < (SELECT created_at, id FROM %s WHERE tenant_id = $1 AND id = $%d)", tableName, argIdx))
 		args = append(args, afterCursor)
 		argIdx++
 	}
@@ -100,6 +109,12 @@ func (r *Repository) ListByTenant(ctx context.Context, tenantID string, first in
 
 // ListByResource lists audit logs for a specific resource
 func (r *Repository) ListByResource(ctx context.Context, tenantID, resourceType, resourceID string, first int) ([]*model.AuditLog, error) {
+	if first < 1 || first > 200 {
+		return nil, fmt.Errorf("invalid audit page size")
+	}
+	if _, err := uuid.Parse(resourceID); err != nil {
+		return nil, fmt.Errorf("invalid resource ID")
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, err

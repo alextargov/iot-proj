@@ -176,7 +176,7 @@ if [[  ${DEBUG} == true ]]; then
 else
     if [[  ${AUTO_TERMINATE} == true ]]; then
         cd ${ROOT_PATH}
-        go build ${ROOT_PATH}/../cmd/${COMPONENT}/main.go
+        go build -o "${ROOT_PATH}/../main" "${ROOT_PATH}/../cmd/${COMPONENT}"
         MAIN_APP_LOGFILE=${ROOT_PATH}/../main.log
 
         ${ROOT_PATH}/../main > ${MAIN_APP_LOGFILE} &
@@ -199,6 +199,6 @@ else
         rm ${ROOT_PATH}/../main || true
         wait
     else
-        go run ${ROOT_PATH}/../cmd/${COMPONENT}/main.go
+        go run "${ROOT_PATH}/../cmd/${COMPONENT}"
     fi
 fi

@@ -1,0 +1,91 @@
+# Configurations attach to existing devices; creation never creates hardware/device rows.
+enum SimulatorPattern {
+  CONSTANT
+  RANDOM
+  SINE
+  STEP
+}
+
+enum SimulatorState {
+  RUNNING
+  PAUSED
+  STOPPED
+}
+
+type DeviceSimulator {
+  id: ID!
+  deviceId: ID!
+  name: String!
+  metricName: String!
+  unit: String
+  pattern: SimulatorPattern!
+  minValue: Float!
+  maxValue: Float!
+  intervalSeconds: Int!
+  periodSeconds: Int!
+  simulateOperations: Boolean!
+  state: SimulatorState!
+  sampleCount: Int!
+  lastRunAt: Timestamp
+  lastError: String
+  createdAt: Timestamp!
+  updatedAt: Timestamp!
+}
+
+# CONSTANT emits minValue; STEP alternates min/max every half-period.
+# Bounds: interval 1..3600s, period 2..86400s, finite min <= max.
+input DeviceSimulatorInput {
+  deviceId: ID!
+  name: String!
+  metricName: String!
+  unit: String
+  pattern: SimulatorPattern!
+  minValue: Float!
+  maxValue: Float!
+  intervalSeconds: Int!
+  periodSeconds: Int! = 60
+  simulateOperations: Boolean! = true
+}
+
+enum DiscoveryProtocol {
+  SSDP
+}
+
+type DiscoveredDevice {
+  id: ID!
+  fingerprint: String!
+  name: String!
+  protocol: DiscoveryProtocol!
+  address: String!
+  serviceType: String!
+  location: String
+  server: String
+  lastSeenAt: Timestamp!
+  expiresAt: Timestamp!
+}
+
+# Candidate metadata is untrusted; no URL is fetched and no device is auto-created.
+input DiscoveredDeviceInput {
+  fingerprint: String!
+  name: String!
+  protocol: DiscoveryProtocol!
+  address: String!
+  serviceType: String!
+  location: String
+  server: String
+  ttlSeconds: Int! = 300
+}
+
+extend type Query {
+  deviceSimulators: [DeviceSimulator!]!
+  discoveredDevices: [DiscoveredDevice!]!
+}
+
+extend type Mutation {
+  createDeviceSimulator(input: DeviceSimulatorInput!): DeviceSimulator! @hasRole(minimum: OPERATOR)
+  updateDeviceSimulator(id: ID!, input: DeviceSimulatorInput!): DeviceSimulator! @hasRole(minimum: OPERATOR)
+  deleteDeviceSimulator(id: ID!): ID! @hasRole(minimum: OPERATOR)
+  setDeviceSimulatorState(id: ID!, state: SimulatorState!): DeviceSimulator! @hasRole(minimum: OPERATOR)
+  reportDiscoveredDevices(inputs: [DiscoveredDeviceInput!]!): [DiscoveredDevice!]! @hasRole(minimum: OPERATOR)
+  removeDiscoveredDevice(id: ID!): ID! @hasRole(minimum: OPERATOR)
+}

@@ -7,6 +7,7 @@ import (
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/certmanager"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pagination"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/transaction"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/graphql"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
@@ -214,6 +215,9 @@ func (r *Resolver) UpdateDevice(ctx context.Context, id string, input graphql.Up
 
 func (r *Resolver) DeleteDevice(ctx context.Context, id string) (string, error) {
 	return transaction.WithTransactionResult(ctx, r.transact, func(ctx context.Context) (string, error) {
+		if _, err := r.deviceSvc.GetByID(ctx, id); err != nil {
+			return "", err
+		}
 		if err := r.hostSvc.DeleteByDeviceID(ctx, id); err != nil {
 			return "", err
 		}
@@ -241,7 +245,11 @@ func (r *Resolver) SetDeviceOperation(ctx context.Context, id string, op graphql
 	}
 
 	if err := r.deviceSvc.SendOperation(ctx, id, model.OperationType(op)); err != nil {
-		r.publishStatus(id, string(model.DeviceStatusUnreachable))
+		r.publishStatus(ctx, id, string(model.DeviceStatusUnreachable))
+		return nil, err
+	}
+	device, err = r.deviceSvc.GetByID(ctx, id)
+	if err != nil {
 		return nil, err
 	}
 
@@ -249,14 +257,21 @@ func (r *Resolver) SetDeviceOperation(ctx context.Context, id string, op graphql
 		return nil, err
 	}
 
-	r.publishStatus(id, string(model.DeviceStatusACTIVE))
+	r.publishStatus(ctx, id, string(model.DeviceStatusACTIVE))
 
 	return r.deviceConverter.ToGraphQL(device), nil
 }
 
 // publishStatus broadcasts a device status change if a publisher is wired.
-func (r *Resolver) publishStatus(deviceID, status string) {
+func (r *Resolver) publishStatus(ctx context.Context, deviceID, status string) {
 	if r.statusPublisher != nil {
+		if scoped, ok := r.statusPublisher.(interface{ PublishForTenant(string, string, string) }); ok {
+			tnt, err := tenant.LoadFromContext(ctx)
+			if err == nil {
+				scoped.PublishForTenant(tnt, deviceID, status)
+			}
+			return
+		}
 		r.statusPublisher.Publish(deviceID, status)
 	}
 }

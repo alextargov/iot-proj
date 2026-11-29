@@ -1,0 +1,38 @@
+"""Deployment lifecycle, not successful completion of the long-running JavaScript program."""
+enum WidgetExecutionStatus {
+  QUEUED
+  BUILDING
+  DEPLOYING
+  READY
+  FAILED
+  SUPERSEDED
+}
+
+enum WidgetExecutionTrigger {
+  MANUAL
+  SCHEDULED
+  UPDATE
+}
+
+type WidgetExecution {
+  id: ID!
+  widgetId: ID!
+  status: WidgetExecutionStatus!
+  trigger: WidgetExecutionTrigger!
+  createdAt: Timestamp!
+  updatedAt: Timestamp!
+  finishedAt: Timestamp
+  message: String!
+}
+
+type WidgetExecutionPage {
+  data: [WidgetExecution!]!
+  totalCount: Int!
+  pageInfo: PageInfo!
+}
+
+extend type Query {
+  widgetExecutions(widgetId: ID!, first: Int = 20, after: PageCursor): WidgetExecutionPage!
+  """Bounded, redacted build and workload logs. READY means deployment ready, not JS completion."""
+  widgetExecutionLogs(widgetId: ID!, executionId: ID!, tailLines: Int = 200): String! @hasRole(minimum: OPERATOR)
+}

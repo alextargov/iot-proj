@@ -48,6 +48,9 @@ type Manager struct {
 // (suitable for local development only — a warning should be logged by the
 // caller in that case, which it can detect via Ephemeral()).
 func NewManager(cfg Config) (*Manager, error) {
+	if (cfg.CACertFile == "") != (cfg.CAKeyFile == "") {
+		return nil, errors.New("device CA certificate and key must be configured together")
+	}
 	validity := cfg.ValidityDays
 	if validity <= 0 {
 		validity = 365
@@ -85,7 +88,26 @@ func newManagerFromFiles(certFile, keyFile string, validity int) (*Manager, erro
 	}
 	caKey, err := x509.ParseECPrivateKey(keyBlock.Bytes)
 	if err != nil {
-		return nil, errors.Wrap(err, "while parsing CA private key (expected EC key)")
+		parsed, parseErr := x509.ParsePKCS8PrivateKey(keyBlock.Bytes)
+		if parseErr != nil {
+			return nil, errors.New("failed to parse device CA private key")
+		}
+		var ok bool
+		caKey, ok = parsed.(*ecdsa.PrivateKey)
+		if !ok {
+			return nil, errors.New("device CA private key must be ECDSA")
+		}
+	}
+	publicKey, ok := caCert.PublicKey.(*ecdsa.PublicKey)
+	if !ok || !publicKey.Equal(&caKey.PublicKey) {
+		return nil, errors.New("device CA certificate and private key do not match")
+	}
+	if !caCert.IsCA || caCert.KeyUsage&x509.KeyUsageCertSign == 0 {
+		return nil, errors.New("device certificate is not a signing CA")
+	}
+	now := time.Now()
+	if now.Before(caCert.NotBefore) || !now.Before(caCert.NotAfter) {
+		return nil, errors.New("device CA certificate is not currently valid")
 	}
 
 	return &Manager{

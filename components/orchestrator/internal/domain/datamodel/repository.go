@@ -47,11 +47,11 @@ type repository struct {
 func NewRepository(conv EntityConverter) *repository {
 	return &repository{
 		creator:        repo.NewCreator(tableName, tableColumns),
-		updater:        repo.NewUpdater(tableName, updatableTableColumns, idTableColumns),
-		singleGetter:   repo.NewSingleGetter(tableName, tableColumns),
-		deleter:        repo.NewDeleter(tableName),
+		updater:        repo.NewTenantScopedUpdater(tableName, updatableTableColumns, tenantColumn, idTableColumns),
+		singleGetter:   repo.NewSingleGetterWithEmbeddedTenant(tableName, tenantColumn, tableColumns),
+		deleter:        repo.NewDeleterWithEmbeddedTenant(tableName, tenantColumn),
 		lister:         repo.NewListerWithEmbeddedTenant(tableName, tenantColumn, tableColumns),
-		exister:        repo.NewExistQuerier(tableName),
+		exister:        repo.NewExistQuerierWithEmbeddedTenant(tableName, tenantColumn),
 		versionCreator: repo.NewCreator(versionTableName, versionTableColumns),
 		versionLister:  repo.NewListerGlobal(resource.DataModelVersion, versionTableName, versionTableColumns),
 		versionGetter:  repo.NewSingleGetterGlobal(resource.DataModelVersion, versionTableName, versionTableColumns),

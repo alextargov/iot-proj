@@ -190,6 +190,9 @@ func (s *service) DeleteRule(ctx context.Context, id string) error {
 // It evaluates enabled rules for the device and, for those that fire, kicks off
 // their action sequence asynchronously (so DELAY actions don't block ingestion).
 func (s *service) EvaluateMetric(ctx context.Context, metric model.DeviceMetric) error {
+	if err := persistence.RequireAfterCommit(ctx); err != nil {
+		return err
+	}
 	rules, err := s.ruleRepo.GetEnabledRulesForDevice(ctx, metric.DeviceID)
 	if err != nil {
 		return errors.Wrap(err, "while getting enabled rules")
@@ -218,16 +221,34 @@ func (s *service) EvaluateMetric(ctx context.Context, metric model.DeviceMetric)
 		if !s.evaluateRule(rule, latestMetrics) {
 			continue
 		}
+		if _, err := actionExecutionBudget(rule.Actions); err != nil {
+			return errors.Wrap(err, "while budgeting rule actions")
+		}
 
 		logger.C(ctx).Infof("Automation rule %s (%s) fired for device %s", rule.ID, rule.Name, metric.DeviceID)
 
 		if err := s.ruleRepo.UpdateRuleLastTriggered(ctx, rule.ID, now); err != nil {
-			logger.C(ctx).Errorf("Failed to update rule last triggered: %v", err)
+			return errors.Wrap(err, "while updating rule last triggered")
 		}
 
-		// Run the action sequence asynchronously with a fresh context/tx so the
-		// metric-record request isn't blocked by DELAY actions.
-		go s.runActions(tnt, rule)
+		// The SQL cooldown stays in this transaction; dispatch is conditional on
+		// its commit. Never capture the caller's mutable rule or completed tx.
+		snapshot := *rule
+		snapshot.Actions = append([]model.RuleAction(nil), rule.Actions...)
+		for i := range snapshot.Actions {
+			action := &snapshot.Actions[i]
+			for _, field := range []**string{&action.TargetDeviceID, &action.Operation, &action.NotificationType, &action.NotificationConfig, &action.IntegrationID} {
+				if *field != nil {
+					value := **field
+					*field = &value
+				}
+			}
+		}
+		if err := persistence.AfterCommit(ctx, func(workCtx context.Context) {
+			go s.runActions(workCtx, tnt, &snapshot)
+		}); err != nil {
+			return err
+		}
 	}
 
 	return nil
@@ -288,32 +309,77 @@ func evaluateCondition(cond model.RuleCondition, value float64) bool {
 	}
 }
 
-// runActions executes a rule's actions in seq_order, honoring DELAY steps. It
-// runs in its own goroutine with a background context and a dedicated DB
-// transaction, because the originating request's transaction is already closed.
-func (s *service) runActions(tenantID string, rule *model.AutomationRule) {
-	ctx := tenant.SaveToContext(context.Background(), tenantID)
+const (
+	actionWorkTimeout     = 30 * time.Second
+	actionSchedulingGrace = 5 * time.Minute
+	maxActionDuration     = time.Duration(1<<63 - 1)
+)
 
-	tx, err := s.transact.Begin()
+// actionExecutionBudget allows the full configured DELAY sequence, plus a
+// bounded allowance for each external action and scheduling grace. Nonpositive
+// delays remain no-ops, matching execution. There is no fixed five-minute cap
+// on delays: only totals unrepresentable by Go's timers (about 292 years) are
+// rejected, before cooldown updates or post-commit dispatch.
+func actionExecutionBudget(actions []model.RuleAction) (time.Duration, error) {
+	budget := actionSchedulingGrace
+	for _, action := range actions {
+		switch action.Type {
+		case model.RuleActionDelay:
+			if action.DelaySeconds <= 0 {
+				continue
+			}
+			// Check seconds before converting/multiplying to avoid overflow.
+			if uint64(action.DelaySeconds) > uint64((maxActionDuration-budget)/time.Second) {
+				return 0, errors.New("configured rule delays and execution overhead exceed the maximum timer duration")
+			}
+			budget += time.Duration(action.DelaySeconds) * time.Second
+		case model.RuleActionDeviceOperation, model.RuleActionNotification, model.RuleActionIntegration:
+			if budget > maxActionDuration-actionWorkTimeout {
+				return 0, errors.New("configured rule delays and execution overhead exceed the maximum timer duration")
+			}
+			budget += actionWorkTimeout
+		}
+	}
+	return budget, nil
+}
+
+// runActions starts only after the originating transaction commits. Its lifetime
+// includes all configured delays; waits hold no database connection and each
+// device/integration action uses its own bounded transaction.
+func (s *service) runActions(parent context.Context, tenantID string, rule *model.AutomationRule) {
+	budget, err := actionExecutionBudget(rule.Actions)
 	if err != nil {
-		logger.C(ctx).Errorf("rule %s: failed to begin tx for actions: %v", rule.ID, err)
+		logger.C(parent).Errorf("rule %s: cannot budget action sequence: %v", rule.ID, err)
 		return
 	}
-	defer s.transact.RollbackUnlessCommitted(ctx, tx)
-	ctx = persistence.SaveToContext(ctx, tx)
-
+	ctx, cancel := context.WithTimeout(tenant.SaveToContext(persistence.DetachedContext(parent), tenantID), budget)
+	defer cancel()
+	defer func() {
+		if recover() != nil {
+			logger.C(ctx).Error("Automation action worker panicked")
+		}
+	}()
 	actions := append([]model.RuleAction(nil), rule.Actions...)
 	sort.Slice(actions, func(i, j int) bool { return actions[i].SeqOrder < actions[j].SeqOrder })
 
 	for _, action := range actions {
+		if ctx.Err() != nil {
+			return
+		}
 		switch action.Type {
 		case model.RuleActionDelay:
 			delay := action.DelaySeconds
 			if delay > 0 {
-				time.Sleep(time.Duration(delay) * time.Second)
+				timer := time.NewTimer(time.Duration(delay) * time.Second)
+				select {
+				case <-ctx.Done():
+					timer.Stop()
+					return
+				case <-timer.C:
+				}
 			}
 		case model.RuleActionDeviceOperation:
-			if err := s.runDeviceOperation(ctx, rule, action); err != nil {
+			if err := s.actionTransaction(ctx, func(ctx context.Context) error { return s.runDeviceOperation(ctx, rule, action) }); err != nil {
 				logger.C(ctx).Errorf("rule %s: device operation action failed: %v", rule.ID, err)
 			}
 		case model.RuleActionNotification:
@@ -321,17 +387,27 @@ func (s *service) runActions(tenantID string, rule *model.AutomationRule) {
 				logger.C(ctx).Errorf("rule %s: notification action failed: %v", rule.ID, err)
 			}
 		case model.RuleActionIntegration:
-			if err := s.runIntegration(ctx, rule, action); err != nil {
+			if err := s.actionTransaction(ctx, func(ctx context.Context) error { return s.runIntegration(ctx, rule, action) }); err != nil {
 				logger.C(ctx).Errorf("rule %s: integration action failed: %v", rule.ID, err)
 			}
 		default:
 			logger.C(ctx).Warnf("rule %s: unknown action type %s", rule.ID, action.Type)
 		}
 	}
+}
 
-	if err := tx.Commit(); err != nil {
-		logger.C(ctx).Errorf("rule %s: failed to commit action tx: %v", rule.ID, err)
+func (s *service) actionTransaction(ctx context.Context, work func(context.Context) error) error {
+	ctx, cancel := context.WithTimeout(ctx, actionWorkTimeout)
+	defer cancel()
+	tx, err := persistence.BeginContext(ctx, s.transact)
+	if err != nil {
+		return err
 	}
+	defer s.transact.RollbackUnlessCommitted(ctx, tx)
+	if err := work(persistence.SaveToContext(ctx, tx)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 func (s *service) runDeviceOperation(ctx context.Context, rule *model.AutomationRule, action model.RuleAction) error {
@@ -364,6 +440,8 @@ func (s *service) runIntegration(ctx context.Context, rule *model.AutomationRule
 }
 
 func (s *service) runNotification(ctx context.Context, action model.RuleAction) error {
+	ctx, cancel := context.WithTimeout(ctx, actionWorkTimeout)
+	defer cancel()
 	if action.NotificationType == nil || action.NotificationConfig == nil {
 		return errors.New("notification action missing type or config")
 	}

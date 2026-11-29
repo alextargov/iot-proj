@@ -2,8 +2,10 @@ package widget
 
 import (
 	"context"
+	"fmt"
 	"time"
 
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/access"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/apperrors"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pagination"
@@ -76,6 +78,12 @@ func (s *service) Create(ctx context.Context, widget model.WidgetInput) (string,
 	if err != nil {
 		return "", errors.Wrapf(err, "while loading tenant")
 	}
+	if err := validateSourceSize(widget); err != nil {
+		return "", err
+	}
+	if err := validateDeviceOwnership(ctx, widget.DeviceIDs); err != nil {
+		return "", err
+	}
 
 	id := s.uuidService.Generate()
 	widgetModel := widget.ToWidget(id)
@@ -96,18 +104,22 @@ func (s *service) Create(ctx context.Context, widget model.WidgetInput) (string,
 	return id, nil
 }
 
-// Update modifies an existing widget's mutable fields and device associations.
-// code/workspace live on the Application CR (scheduled by the resolver), not in
-// the DB, so they are not touched here.
+// Update persists mutable fields and source before the resolver submits a run.
 func (s *service) Update(ctx context.Context, id string, widget model.WidgetInput) error {
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return errors.Wrapf(err, "while loading tenant")
 	}
+	if err := validateSourceSize(widget); err != nil {
+		return err
+	}
 
 	existing, err := s.widgetRepo.Get(ctx, id, tnt)
 	if err != nil {
 		return errors.Wrapf(err, "while getting widget %s", id)
+	}
+	if err := validateDeviceOwnership(ctx, widget.DeviceIDs); err != nil {
+		return err
 	}
 
 	widgetModel := widget.ToWidget(id)
@@ -179,9 +191,40 @@ func (s *service) GetScheduledWidgets(ctx context.Context) ([]*model.Widget, err
 // returns the timestamp that was written so callers can reflect persisted
 // state without a reload.
 func (s *service) UpdateLastExecuted(ctx context.Context, id string) (time.Time, error) {
+	if _, err := s.GetByID(ctx, id); err != nil {
+		return time.Time{}, err
+	}
 	now := time.Now()
 	if err := s.widgetRepo.UpdateLastExecuted(ctx, id, now); err != nil {
 		return time.Time{}, err
 	}
 	return now, nil
+}
+
+func validateDeviceOwnership(ctx context.Context, ids []string) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if len(ids) > 1000 {
+		return fmt.Errorf("a widget may reference at most 1000 devices")
+	}
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		if seen[id] {
+			return fmt.Errorf("duplicate widget device ID")
+		}
+		seen[id] = true
+		if err := access.Require(ctx, "Device", id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateSourceSize(widget model.WidgetInput) error {
+	// Go string lengths count bytes, matching SQL octet_length and execution.
+	// Empty source/workspace remain valid for saving an unfinished widget.
+	if len(widget.Code) > 1048576 || len(widget.Workspace) > 1048576 {
+		return fmt.Errorf("widget source/workspace exceeds 1 MiB limit")
+	}
+	return nil
 }

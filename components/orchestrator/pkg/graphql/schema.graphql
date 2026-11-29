@@ -269,6 +269,7 @@ type AlertCondition {
 type AlertNotification {
     id: ID!
     type: String!
+    # Opaque configuration (including webhook credentials) is hidden from VIEWERs.
     config: String!
 }
 
@@ -341,6 +342,7 @@ type RuleAction {
     targetDeviceId: ID
     operation: OperationType
     notificationType: String
+    # Opaque notification configuration is only exposed to OPERATOR or ADMIN.
     notificationConfig: String
     integrationId: ID
     delaySeconds: Int!
@@ -693,8 +695,8 @@ type Query {
     dashboardLayouts: [DashboardLayout!]!
     dashboardLayout(id: ID!): DashboardLayout
     defaultDashboardLayout: DashboardLayout
-    auditLogs(first: Int = 50, after: PageCursor): AuditLogPage!
-    auditLogsForResource(resourceType: String!, resourceId: ID!, first: Int = 20): [AuditLog!]!
+    auditLogs(first: Int = 50, after: PageCursor): AuditLogPage! @hasRole(minimum: ADMIN)
+    auditLogsForResource(resourceType: String!, resourceId: ID!, first: Int = 20): [AuditLog!]! @hasRole(minimum: ADMIN)
     automationRules(first: Int = 50, after: PageCursor): AutomationRulePage!
     automationRule(id: ID!): AutomationRule
     integrations: [Integration!]!

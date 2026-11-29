@@ -35,6 +35,29 @@ type AuthService interface {
 type authHandler struct {
 	db          persistence.Transactioner
 	authService AuthService
+	audit       AuditRecorder
+}
+
+type AuditRecorder interface {
+	Record(context.Context, *model.AuditLogInput)
+}
+
+func (h *authHandler) SetAuditRecorder(recorder AuditRecorder) { h.audit = recorder }
+
+func (h *authHandler) recordAuth(ctx context.Context, user *model.User, operation string) {
+	if h.audit == nil || user == nil {
+		return
+	}
+	details, _ := json.Marshal(map[string]string{"operation": operation})
+	action := model.AuditActionUpdate
+	if operation == "register" {
+		action = model.AuditActionCreate
+	}
+	h.audit.Record(ctx, &model.AuditLogInput{
+		TenantID: user.ID, UserID: user.ID, Username: user.Username,
+		Action: action, ResourceType: "User", ResourceID: &user.ID,
+		Details: details, Status: model.AuditStatusSuccess,
+	})
 }
 
 func NewAuthHandler(db persistence.Transactioner, authService AuthService) *authHandler {
@@ -80,6 +103,7 @@ func (h *authHandler) Register(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
+	h.recordAuth(ctx, user, "register")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"id":        user.ID,
 		"username":  user.Username,
@@ -121,6 +145,7 @@ func (h *authHandler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "application/json")
+	h.recordAuth(ctx, user, "login")
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"id":        user.ID,
 		"token":     token,

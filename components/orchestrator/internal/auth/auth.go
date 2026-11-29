@@ -64,6 +64,9 @@ func (j *JwtWrapper) ValidateToken(signedToken string) (claims *JwtClaim, err er
 		signedToken,
 		&JwtClaim{},
 		func(token *jwt.Token) (interface{}, error) {
+			if token.Method != jwt.SigningMethodHS256 {
+				return nil, errors.New("unsupported JWT signing algorithm")
+			}
 			return []byte(j.SecretKey), nil
 		},
 	)
@@ -76,6 +79,9 @@ func (j *JwtWrapper) ValidateToken(signedToken string) (claims *JwtClaim, err er
 	if !ok {
 		err = errors.New("couldn't parse claims")
 		return
+	}
+	if !token.Valid || claims.Issuer != j.Issuer {
+		return nil, errors.New("invalid JWT issuer or signature")
 	}
 
 	if claims.ExpiresAt < time.Now().Local().Unix() {

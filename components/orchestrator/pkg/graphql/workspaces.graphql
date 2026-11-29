@@ -1,0 +1,40 @@
+"""An explicitly selected personal or organization resource workspace."""
+type Workspace {
+    id: ID!
+    name: String!
+    role: Role!
+    isPersonal: Boolean!
+}
+
+type DeviceGroup {
+    id: ID!
+    name: String!
+    description: String
+    parentId: ID
+    deviceIds: [ID!]!
+}
+
+input DeviceGroupInput {
+    name: String!
+    description: String
+    """Omitted or null means a root group, including on update."""
+    parentId: ID
+}
+
+extend type Query {
+    workspaces: [Workspace!]!
+    activeWorkspace: Workspace!
+    """UUID keyset pagination; first must be 1..100, after is the last returned id."""
+    deviceGroups(first: Int = 100, after: ID): [DeviceGroup!]!
+    deviceGroup(id: ID!): DeviceGroup
+}
+
+extend type Mutation {
+    createDeviceGroup(input: DeviceGroupInput!): DeviceGroup! @hasRole(minimum: OPERATOR)
+    updateDeviceGroup(id: ID!, input: DeviceGroupInput!): DeviceGroup! @hasRole(minimum: OPERATOR)
+    """Deletes the group, makes direct children roots, and leaves devices intact."""
+    deleteDeviceGroup(id: ID!): ID! @hasRole(minimum: OPERATOR)
+    """Idempotent additive assignment; at most 100 device ids per call."""
+    assignDevicesToGroup(groupId: ID!, deviceIds: [ID!]!): DeviceGroup! @hasRole(minimum: OPERATOR)
+    removeDevicesFromGroup(groupId: ID!, deviceIds: [ID!]!): DeviceGroup! @hasRole(minimum: OPERATOR)
+}

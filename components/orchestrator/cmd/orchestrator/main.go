@@ -2,12 +2,12 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"net/http"
 	"os/signal"
 	"syscall"
 	"time"
 
+	gqlgen "github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/handler"
 	"github.com/99designs/gqlgen/graphql/handler/extension"
 	"github.com/99designs/gqlgen/graphql/handler/lru"
@@ -28,10 +28,12 @@ import (
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/middlewares"
 	authmiddleware "github.com/alextargov/iot-proj/components/orchestrator/internal/middlewares/auth"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/middlewares/correlation"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/notification"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/retention"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/scheduler"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/uuid"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/workspace"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/graphql"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
@@ -41,13 +43,17 @@ import (
 	"github.com/rs/cors"
 	"github.com/sirupsen/logrus"
 	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/gqlerror"
 	"github.com/vrischmann/envconfig"
+	"k8s.io/client-go/kubernetes"
 	cr "sigs.k8s.io/controller-runtime"
 )
 
 const envPrefix = "APP"
 
 type config struct {
+	Production      bool          `envconfig:"APP_PRODUCTION,default=false"`
+	AllowedOrigins  []string      `envconfig:"APP_ALLOWED_ORIGINS,optional"`
 	Address         string        `envconfig:"default=127.0.0.1:8080"`
 	ShutdownTimeout time.Duration `envconfig:"default=10s"`
 	DefaultAPI      string        `envconfig:"APP_ROOT_API,default=/"`
@@ -81,6 +87,7 @@ func main() {
 	cfg := config{}
 	err := envconfig.InitWithPrefix(&cfg, envPrefix)
 	exitOnError(err, "Error on env init")
+	exitOnError(validateConfig(cfg), "Invalid application configuration")
 
 	ctx = logger.InitLogger(ctx, cfg.Log)
 
@@ -209,6 +216,13 @@ func initAPIHandler(ctx context.Context, cfg config, db persistence.Transactione
 	// Create metrics handler using the shared metric service
 	// Supports dual auth: device tokens and user JWTs
 	metricsHandler := handlers.NewMetricsHandler(db, metricSvc, deviceSvc, userService, jwtWrapper)
+	metricsHandler.SetWorkspaceResolver(func(ctx context.Context, actor *model.User, workspaceID string) (string, model.Role, error) {
+		selected, err := workspace.Resolve(ctx, actor, workspaceID)
+		if err != nil {
+			return "", "", err
+		}
+		return selected.ID, selected.Role, nil
+	})
 
 	mainRouter := mux.NewRouter()
 
@@ -225,7 +239,20 @@ func initAPIHandler(ctx context.Context, cfg config, db persistence.Transactione
 	apiRouter.HandleFunc("/devices/{deviceId}/metrics", metricsHandler.RecordDeviceMetrics).Methods(http.MethodPost)
 
 	// Pass the shared metric service to the root resolver so PubSub is wired correctly
-	rootResolver := domain.NewRootResolver(db, cfg.NotificationService.SMTP, applicationsScheduler, widgetScheduler, logrus.StandardLogger(), metricSvc, certManager)
+	logConfig, err := cr.GetConfig()
+	if err != nil {
+		return nil, nil, err
+	}
+	logConfig.Timeout = cfg.ClientTimeout
+	logClient, err := kubernetes.NewForConfig(logConfig)
+	if err != nil {
+		return nil, nil, err
+	}
+	logReader := k8s.NewExecutionLogReader(logClient, cfg.ApplicationsNamespace)
+	rootResolver := domain.NewRootResolver(db, cfg.NotificationService.SMTP, applicationsScheduler, widgetScheduler, logrus.StandardLogger(), metricSvc, certManager, logReader)
+	widgetScheduler.SetExecutionService(rootResolver.ExecutionService())
+	go rootResolver.StartExecutions(ctx)
+	rootResolver.StartDeviceTools(ctx)
 
 	srv := handler.New(graphql.NewExecutableSchema(graphql.Config{
 		Resolvers: rootResolver,
@@ -233,6 +260,9 @@ func initAPIHandler(ctx context.Context, cfg config, db persistence.Transactione
 			HasRole: domain.NewHasRoleDirective(),
 		},
 	}))
+	srv.AroundFields(rootResolver.AuditRecorder().AroundFields)
+	authHandler.SetAuditRecorder(rootResolver.AuditRecorder())
+	metricsHandler.SetAuditRecorder(rootResolver.AuditRecorder())
 
 	srv.AddTransport(transport.Options{})
 	srv.AddTransport(transport.GET{})
@@ -240,13 +270,40 @@ func initAPIHandler(ctx context.Context, cfg config, db persistence.Transactione
 
 	srv.AddTransport(&transport.Websocket{
 		KeepAlivePingInterval: 10 * time.Second,
+		InitTimeout:           5 * time.Second,
+		InitFunc: func(ctx context.Context, payload transport.InitPayload) (context.Context, *transport.InitPayload, error) {
+			workspaceID := payload.GetString("X-Workspace-ID")
+			if workspaceID == "" {
+				workspaceID = payload.GetString("x-workspace-id")
+			}
+			authorized, err := authMiddleware.Authenticate(ctx, payload.Authorization(), workspaceID)
+			if err != nil {
+				return ctx, nil, err
+			}
+			return authorized, nil, nil
+		},
 		Implementation: transport.CoderWebsocketImplementation{
 			AcceptOptions: coderws.AcceptOptions{
-				// Preserve the previous CheckOrigin: return true behaviour,
-				// which allowed connections from any origin.
-				InsecureSkipVerify: true,
+				InsecureSkipVerify: !cfg.Production,
+				OriginPatterns:     websocketOriginHosts(cfg.AllowedOrigins),
 			},
 		},
+	})
+	srv.AroundOperations(func(ctx context.Context, next gqlgen.OperationHandler) gqlgen.ResponseHandler {
+		// Revalidate each new WS operation; connection-init authorization is not
+		// an indefinitely valid snapshot of roles and workspace membership.
+		if payload := transport.GetInitPayload(ctx); payload != nil {
+			workspaceID := payload.GetString("X-Workspace-ID")
+			if workspaceID == "" {
+				workspaceID = payload.GetString("x-workspace-id")
+			}
+			authorized, err := authMiddleware.Authenticate(ctx, payload.Authorization(), workspaceID)
+			if err != nil {
+				return gqlgen.OneShot(&gqlgen.Response{Errors: gqlerror.List{gqlerror.Errorf("authentication or workspace access denied")}})
+			}
+			ctx = authorized
+		}
+		return next(ctx)
 	})
 
 	srv.SetQueryCache(lru.New[*ast.QueryDocument](1000))
@@ -265,23 +322,23 @@ func initAPIHandler(ctx context.Context, cfg config, db persistence.Transactione
 	healthCheckRouter := mainRouter.PathPrefix(cfg.DefaultAPI).Subrouter()
 
 	logrus.Infof("Registering readiness endpoint...")
-	healthCheckRouter.HandleFunc("/readyz", newReadinessHandler).Methods("GET")
+	healthCheckRouter.Handle("/readyz", readinessHandler(db)).Methods("GET")
 
 	logrus.Infof("Registering liveness endpoint...")
-	healthCheckRouter.HandleFunc("/healthz", newReadinessHandler).Methods("GET")
+	healthCheckRouter.HandleFunc("/healthz", livenessHandler).Methods("GET")
 
+	origins := cfg.AllowedOrigins
+	if len(origins) == 0 && !cfg.Production {
+		origins = []string{"http://localhost:4200"}
+	}
 	c := cors.New(cors.Options{
-		AllowedOrigins:   []string{"http://localhost:4200"}, // Frontend origin
+		AllowedOrigins:   origins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowedHeaders:   []string{"Content-Type", "Authorization"},
+		AllowedHeaders:   []string{"Content-Type", "Authorization", "X-Workspace-ID"},
 		AllowCredentials: true,
 	})
 
 	return c.Handler(mainRouter), widgetScheduler, nil
-}
-
-func newReadinessHandler(w http.ResponseWriter, r *http.Request) {
-	json.NewEncoder(w).Encode(map[string]bool{"ok": true})
 }
 
 func buildScheduler(config config) (k8s.Scheduler, error) {

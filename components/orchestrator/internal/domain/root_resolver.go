@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/devicetools"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/domain/alert"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/domain/audit"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/domain/auth"
@@ -21,11 +22,14 @@ import (
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/domain/rule"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/domain/user"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/domain/widget"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/execution"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/k8s"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/notification"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pubsub"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/uuid"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/workspace"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/graphql"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
 	"github.com/sirupsen/logrus"
@@ -68,12 +72,15 @@ type RootResolver struct {
 	user               *user.Resolver
 	auth               *auth.Resolver
 	audit              *audit.Resolver
+	auditRecorder      *audit.Recorder
+	deviceTools        *devicetools.Service
+	executions         *execution.Service
 	metricPubSub       *pubsub.MetricPubSub
 	deviceStatusPubSub *pubsub.DeviceStatusPubSub
 	deviceSvc          DeviceServiceWithToken
 }
 
-func NewRootResolver(persistence persistence.Transactioner, notificationSMTPConfig notification.SMTPConfig, scheduler k8s.Scheduler, cronScheduler CronScheduler, log *logrus.Logger, sharedMetricSvc MetricServiceWithPublisher, certIssuer device.CertificateIssuer) *RootResolver {
+func NewRootResolver(persistence persistence.Transactioner, notificationSMTPConfig notification.SMTPConfig, scheduler k8s.Scheduler, cronScheduler CronScheduler, log *logrus.Logger, sharedMetricSvc MetricServiceWithPublisher, certIssuer device.CertificateIssuer, logReaders ...execution.LogReader) *RootResolver {
 	uuidService := uuid.NewService()
 	authConv := auth.NewConverter()
 
@@ -94,6 +101,11 @@ func NewRootResolver(persistence persistence.Transactioner, notificationSMTPConf
 	widgetConv := widget.NewConverter()
 	widgetRepo := widget.NewRepository(widgetConv)
 	widgetSvc := widget.NewService(widgetRepo, uuidService)
+	var executionLogs execution.LogReader
+	if len(logReaders) > 0 {
+		executionLogs = logReaders[0]
+	}
+	executionSvc := execution.NewService(persistence, widgetSvc, scheduler, executionLogs)
 
 	dataModelConv := datamodel.NewConverter()
 	dataModelRepo := datamodel.NewRepository(dataModelConv)
@@ -142,10 +154,13 @@ func NewRootResolver(persistence persistence.Transactioner, notificationSMTPConf
 	sharedMetricSvc.SetAlertEvaluator(alertSvc)
 	// Wire the automation-rule evaluator into the shared metric service
 	sharedMetricSvc.SetRuleEvaluator(ruleSvc)
+	deviceToolsSvc := devicetools.NewService(persistence, devicetools.NewRepository(), deviceSvc, sharedMetricSvc)
+	deviceSvc.SetOperationHandler(deviceToolsSvc)
 
 	deviceRes := device.NewResolver(persistence, deviceSvc, hostSvc, dataModelSvc, deviceConv, hostConv, dataModelConv)
 	deviceRes.SetStatusPublisher(deviceStatusPubSub)
 	widgetRes := widget.NewResolver(persistence, widgetSvc, widgetConv, scheduler, cronScheduler)
+	widgetRes.SetExecutionService(executionSvc)
 
 	// User domain (Me + admin Users listing).
 	userConv := user.NewConverter()
@@ -187,11 +202,17 @@ func NewRootResolver(persistence persistence.Transactioner, notificationSMTPConf
 		user:               userRes,
 		auth:               authRes,
 		audit:              auditRes,
+		auditRecorder:      audit.NewRecorder(persistence, auditSvc),
+		deviceTools:        deviceToolsSvc,
+		executions:         executionSvc,
 		metricPubSub:       metricPubSub,
 		deviceStatusPubSub: deviceStatusPubSub,
 		deviceSvc:          deviceSvc,
 	}
 }
+
+// AuditRecorder is shared by GraphQL and authenticated REST adapters.
+func (r *RootResolver) AuditRecorder() *audit.Recorder { return r.auditRecorder }
 
 // Mutation missing godoc
 func (r *RootResolver) Mutation() graphql.MutationResolver {
@@ -221,28 +242,48 @@ type subscriptionResolver struct {
 }
 
 func (r *subscriptionResolver) MetricRecorded(ctx context.Context, deviceID string) (<-chan *graphql.DeviceMetric, error) {
+	if err := r.authorizeSubscription(ctx, deviceID); err != nil {
+		return nil, err
+	}
 	ch := r.metricPubSub.Subscribe(deviceID)
 
 	out := make(chan *graphql.DeviceMetric, 10)
 
 	go func() {
 		defer close(out)
+		defer r.metricPubSub.Unsubscribe(deviceID, ch)
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
 		for {
 			select {
 			case <-ctx.Done():
-				r.metricPubSub.Unsubscribe(deviceID, ch)
 				return
+			case <-ticker.C:
+				if r.authorizeSubscription(ctx, deviceID) != nil {
+					return
+				}
 			case metric, ok := <-ch:
 				if !ok {
 					return
 				}
-				out <- &graphql.DeviceMetric{
+				if r.authorizeSubscription(ctx, deviceID) != nil {
+					return
+				}
+				event := &graphql.DeviceMetric{
 					ID:          metric.ID,
 					DeviceID:    metric.DeviceID,
 					MetricName:  metric.MetricName,
 					MetricValue: metric.MetricValue,
 					Unit:        metric.Unit,
 					RecordedAt:  graphql.Timestamp(metric.RecordedAt),
+				}
+				select {
+				case out <- event:
+				case <-ctx.Done():
+					return
+				default:
+					// A slow client must not block membership revalidation or
+					// subscription cleanup. Dashboard polling recovers drops.
 				}
 			}
 		}
@@ -256,24 +297,46 @@ func (r *subscriptionResolver) DeviceStatusChanged(ctx context.Context, deviceID
 	if deviceID != nil {
 		id = *deviceID
 	}
-	ch := r.deviceStatusPubSub.Subscribe(id)
+	if err := r.authorizeSubscription(ctx, id); err != nil {
+		return nil, err
+	}
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ch := r.deviceStatusPubSub.SubscribeTenant(tnt, id)
 
 	out := make(chan *graphql.DeviceStatusEvent, 10)
 
 	go func() {
 		defer close(out)
+		defer r.deviceStatusPubSub.UnsubscribeTenant(tnt, id, ch)
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
 		for {
 			select {
 			case <-ctx.Done():
-				r.deviceStatusPubSub.Unsubscribe(id, ch)
 				return
+			case <-ticker.C:
+				if r.authorizeSubscription(ctx, id) != nil {
+					return
+				}
 			case event, ok := <-ch:
 				if !ok {
 					return
 				}
-				out <- &graphql.DeviceStatusEvent{
+				if r.authorizeSubscription(ctx, event.DeviceID) != nil {
+					return
+				}
+				payload := &graphql.DeviceStatusEvent{
 					DeviceID: event.DeviceID,
 					Status:   graphql.DeviceStatus(event.Status),
+				}
+				select {
+				case out <- payload:
+				case <-ctx.Done():
+					return
+				default:
 				}
 			}
 		}
@@ -624,6 +687,15 @@ func (r *mutationResolver) RemoveOrganizationMember(ctx context.Context, organiz
 
 type deviceResolver struct {
 	*RootResolver
+}
+
+// Read-only workspace membership grants telemetry/configuration access, not
+// passwords, bearer tokens, OAuth secrets or service credentials.
+func (r deviceResolver) Auth(ctx context.Context, obj *graphql.Device) (*graphql.Auth, error) {
+	if obj == nil || workspace.RequireRole(ctx, model.RoleOperator) != nil {
+		return nil, nil
+	}
+	return obj.Auth, nil
 }
 
 func (r deviceResolver) Host(ctx context.Context, obj *graphql.Device) (*graphql.Host, error) {

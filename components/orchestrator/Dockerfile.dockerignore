@@ -1,0 +1,22 @@
+# Dockerfile-specific allowlist: only the two Go modules enter this build context.
+**
+!components/
+!components/controller/
+!components/controller/**
+!components/orchestrator/
+!components/orchestrator/**
+
+# Exclude generated binaries, local configuration/credentials and diagnostics.
+**/bin/**
+**/testbin/**
+**/.git/**
+**/node_modules/**
+**/dist/**
+**/.env
+**/.env.*
+**/*.log
+**/cover.out
+**/*.key
+**/*private*.pem
+**/*.p12
+**/*.pfx

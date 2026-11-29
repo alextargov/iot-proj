@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/access"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/certmanager"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/pagination"
@@ -26,6 +27,13 @@ type DeviceRepository interface {
 	CountByDataModelID(ctx context.Context, tenantID, dataModelID string) (int, error)
 }
 
+// DeviceStatusRepository is the additional capability required for simulated
+// operations. Keep DeviceRepository compatible with existing implementations;
+// never fall back to writing a fetched device snapshot to update its status.
+type DeviceStatusRepository interface {
+	UpdateStatus(ctx context.Context, id string, status model.DeviceStatus) error
+}
+
 type EncryptionService interface {
 	Encrypt(str string) (string, error)
 	Compare(hash, rawStr string) (bool, error)
@@ -46,12 +54,19 @@ type CertificateIssuer interface {
 	IssueDeviceCertificate(deviceID, commonName string) (*certmanager.IssuedCertificate, error)
 }
 
-type service struct {
-	deviceRepo  DeviceRepository
-	uuidService UUIDService
-	hostService HostService
-	certIssuer  CertificateIssuer
+type OperationHandler interface {
+	HandleDeviceOperation(context.Context, string, model.OperationType) (bool, error)
 }
+
+type service struct {
+	deviceRepo       DeviceRepository
+	uuidService      UUIDService
+	hostService      HostService
+	certIssuer       CertificateIssuer
+	operationHandler OperationHandler
+}
+
+func (s *service) SetOperationHandler(handler OperationHandler) { s.operationHandler = handler }
 
 func NewService(repo DeviceRepository, uuidService UUIDService, hostService HostService, certIssuer CertificateIssuer) *service {
 	return &service{
@@ -153,6 +168,9 @@ func hasAllTags(deviceTags, required []string) bool {
 }
 
 func (s *service) Create(ctx context.Context, device model.DeviceInput) (string, error) {
+	if err := access.Require(ctx, "DataModel", device.DataModel); err != nil {
+		return "", err
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return "", errors.Wrapf(err, "while loading tenant")
@@ -173,6 +191,11 @@ func (s *service) Create(ctx context.Context, device model.DeviceInput) (string,
 }
 
 func (s *service) Update(ctx context.Context, id string, input model.UpdateDeviceInput) (*model.Device, error) {
+	if input.DataModel != nil {
+		if err := access.Require(ctx, "DataModel", *input.DataModel); err != nil {
+			return nil, err
+		}
+	}
 	tnt, err := tenant.LoadFromContext(ctx)
 	if err != nil {
 		return nil, errors.Wrapf(err, "while loading tenant from context")
@@ -357,6 +380,19 @@ func (s *service) SendOperation(ctx context.Context, deviceID string, op model.O
 	device, err := s.GetByID(ctx, deviceID)
 	if err != nil {
 		return errors.Wrapf(err, "while getting device %s", deviceID)
+	}
+	if s.operationHandler != nil {
+		handled, err := s.operationHandler.HandleDeviceOperation(ctx, deviceID, op)
+		if err != nil {
+			return err
+		}
+		if handled {
+			statusRepo, ok := s.deviceRepo.(DeviceStatusRepository)
+			if !ok {
+				return errors.New("device repository does not support status-only updates")
+			}
+			return statusRepo.UpdateStatus(ctx, deviceID, model.DeviceStatusACTIVE)
+		}
 	}
 
 	host, err := s.hostService.GetByDeviceID(ctx, deviceID)

@@ -42,8 +42,8 @@ func NewRepository(conv EntityConverter) *repository {
 		creator: repo.NewCreator(tableName, tableColumns),
 		lister:  repo.NewListerWithEmbeddedTenant(tableName, tenantColumn, tableColumns),
 		getter:  repo.NewSingleGetterWithEmbeddedTenant(tableName, tenantColumn, tableColumns),
-		updater: repo.NewUpdater(tableName, updatableTableColumns, []string{"id"}),
-		deleter: repo.NewDeleter(tableName),
+		updater: repo.NewTenantScopedUpdater(tableName, updatableTableColumns, tenantColumn, []string{"id"}),
+		deleter: repo.NewDeleterWithEmbeddedTenant(tableName, tenantColumn),
 		conv:    conv,
 	}
 }

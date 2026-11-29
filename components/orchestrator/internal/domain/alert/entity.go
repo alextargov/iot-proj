@@ -20,6 +20,9 @@ type RuleEntity struct {
 	UpdatedAt       sql.NullTime   `db:"updated_at"`
 }
 
+// GetID supplies the identity required by the shared creator helper.
+func (e RuleEntity) GetID() string { return e.ID }
+
 // RuleEntityCollection represents a collection of rule entities
 type RuleEntityCollection []RuleEntity
 

@@ -22,6 +22,11 @@ type Scheduler interface {
 }
 
 type Application struct {
+	RunID         string    `json:"run_id,omitempty"`
+	TenantID      string    `json:"tenant_id,omitempty"`
+	Phase         string    `json:"phase,omitempty"`
+	ObservedRunID string    `json:"observed_run_id,omitempty"`
+	Message       string    `json:"message,omitempty"`
 	ApplicationID string    `json:"application_id,omitempty"`
 	WidgetID      string    `json:"widget_id,omitempty"`
 	SourceCode    string    `json:"source_code,omitempty"`

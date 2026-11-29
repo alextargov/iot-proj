@@ -8,6 +8,7 @@ import (
 
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/model"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/repo"
+	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/resource"
@@ -106,14 +107,18 @@ func (r *repository) CreateBatch(ctx context.Context, items []model.DeviceMetric
 
 // GetByDeviceID retrieves metrics for a device with optional filtering
 func (r *repository) GetByDeviceID(ctx context.Context, deviceID string, filter model.MetricFilter) ([]*model.DeviceMetric, error) {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var conditions []string
-	var args []interface{}
-	argIdx := 1
+	conditions := []string{"tenant_id = $1"}
+	args := []interface{}{tnt}
+	argIdx := 2
 
 	conditions = append(conditions, fmt.Sprintf("device_id = $%d", argIdx))
 	args = append(args, deviceID)
@@ -160,14 +165,18 @@ func (r *repository) GetByDeviceID(ctx context.Context, deviceID string, filter 
 
 // GetAggregated retrieves aggregated metrics for a device
 func (r *repository) GetAggregated(ctx context.Context, deviceID string, aggregationType string, filter model.MetricFilter) (*model.AggregatedMetric, error) {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var conditions []string
-	var args []interface{}
-	argIdx := 1
+	conditions := []string{"tenant_id = $1"}
+	args := []interface{}{tnt}
+	argIdx := 2
 
 	conditions = append(conditions, fmt.Sprintf("device_id = $%d", argIdx))
 	args = append(args, deviceID)
@@ -259,15 +268,19 @@ func (r *repository) GetAggregated(ctx context.Context, deviceID string, aggrega
 
 // DeleteByDeviceID deletes all metrics for a device
 func (r *repository) DeleteByDeviceID(ctx context.Context, deviceID string) error {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return err
 	}
 
-	stmt := fmt.Sprintf("DELETE FROM %s WHERE device_id = $1", tableName)
+	stmt := fmt.Sprintf("DELETE FROM %s WHERE device_id = $1 AND tenant_id = $2", tableName)
 	logger.C(ctx).Debugf("Executing delete: %s", stmt)
 
-	_, err = persist.ExecContext(ctx, stmt, deviceID)
+	_, err = persist.ExecContext(ctx, stmt, deviceID, tnt)
 	return err
 }
 
@@ -335,15 +348,19 @@ ON CONFLICT (device_id, metric_name, bucket) DO UPDATE SET
 
 // GetMetricNames retrieves unique metric names for a device
 func (r *repository) GetMetricNames(ctx context.Context, deviceID string) ([]string, error) {
+	tnt, err := tenant.LoadFromContext(ctx)
+	if err != nil {
+		return nil, err
+	}
 	persist, err := persistence.FromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	stmt := fmt.Sprintf("SELECT DISTINCT metric_name FROM %s WHERE device_id = $1 ORDER BY metric_name", tableName)
+	stmt := fmt.Sprintf("SELECT DISTINCT metric_name FROM %s WHERE device_id = $1 AND tenant_id = $2 ORDER BY metric_name", tableName)
 
 	var names []string
-	if err := persist.SelectContext(ctx, &names, stmt, deviceID); err != nil {
+	if err := persist.SelectContext(ctx, &names, stmt, deviceID, tnt); err != nil {
 		return nil, err
 	}
 

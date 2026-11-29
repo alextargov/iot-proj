@@ -75,8 +75,8 @@ func NewRepository(converter RuleEntityConverter) *repository {
 		ruleCreator: repo.NewCreator(ruleTableName, ruleColumns),
 		ruleLister:  repo.NewListerWithEmbeddedTenant(ruleTableName, tenantColumn, ruleColumns),
 		ruleGetter:  repo.NewSingleGetterWithEmbeddedTenant(ruleTableName, tenantColumn, ruleColumns),
-		ruleDeleter: repo.NewDeleter(ruleTableName),
-		ruleUpdater: repo.NewUpdater(ruleTableName, ruleUpdatableColumns, []string{"id"}),
+		ruleDeleter: repo.NewDeleterWithEmbeddedTenant(ruleTableName, tenantColumn),
+		ruleUpdater: repo.NewTenantScopedUpdater(ruleTableName, ruleUpdatableColumns, tenantColumn, []string{"id"}),
 
 		// Conditions
 		conditionDeleter: repo.NewDeleter(conditionTableName),

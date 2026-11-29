@@ -115,7 +115,7 @@ case "${1:-}" in
     *)
         # Default: build and run server
         echo -e "${BLUE}Building orchestrator...${NC}"
-        go build -v -o main ./cmd/orchestrator/main.go
+        go build -v -o main ./cmd/orchestrator
 
         if [ $? -eq 0 ]; then
             # Generate and display a token before starting

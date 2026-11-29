@@ -2,12 +2,12 @@ package graphql
 
 import (
 	"encoding/json"
-	"fmt"
 	"io"
 	"strconv"
 
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/apperrors"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/scalar"
+	"github.com/sirupsen/logrus"
 )
 
 // JSON missing godoc
@@ -33,6 +33,8 @@ func (j *JSON) UnmarshalGQL(v interface{}) error {
 func (j JSON) MarshalGQL(w io.Writer) {
 	_, err := io.WriteString(w, strconv.Quote(string(j)))
 	if err != nil {
-		fmt.Errorf("while writing %T: %s", j, err)
+		// The gqlgen Marshaler interface cannot return writer errors. Record
+		// the transport failure without logging the potentially sensitive value.
+		logrus.WithError(err).Warn("Could not write JSON scalar")
 	}
 }

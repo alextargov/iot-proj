@@ -8,6 +8,7 @@ import (
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/notification"
 	"github.com/alextargov/iot-proj/components/orchestrator/internal/tenant"
 	"github.com/alextargov/iot-proj/components/orchestrator/pkg/logger"
+	"github.com/alextargov/iot-proj/components/orchestrator/pkg/persistence"
 	"github.com/pkg/errors"
 )
 
@@ -250,6 +251,9 @@ func (s *service) AcknowledgeEvent(ctx context.Context, id string) (*model.Alert
 // EvaluateMetric evaluates alert rules when a new metric is recorded
 // This is called from the metric service after recording a metric
 func (s *service) EvaluateMetric(ctx context.Context, metric model.DeviceMetric) error {
+	if err := persistence.RequireAfterCommit(ctx); err != nil {
+		return err
+	}
 	// Get all enabled rules for this device
 	rules, err := s.alertRepo.GetEnabledRulesForDevice(ctx, metric.DeviceID)
 	if err != nil {
@@ -308,24 +312,44 @@ func (s *service) EvaluateMetric(ctx context.Context, metric model.DeviceMetric)
 		}
 
 		if err := s.alertRepo.CreateEvent(ctx, event); err != nil {
-			logger.C(ctx).Errorf("Failed to create alert event: %v", err)
-			continue
+			return errors.Wrap(err, "while creating alert event")
 		}
 
 		// Update last triggered
 		if err := s.alertRepo.UpdateRuleLastTriggered(ctx, rule.ID, now); err != nil {
-			logger.C(ctx).Errorf("Failed to update last triggered: %v", err)
+			return errors.Wrap(err, "while updating alert last triggered")
 		}
 
-		// Send notifications
-		for _, notif := range rule.Notifications {
-			if err := s.notificationSvc.Send(ctx, notif, rule, device, triggeredValues); err != nil {
-				logger.C(ctx).Errorf("Failed to send notification: %v", err)
-			}
+		// Only external delivery moves after commit, not condition evaluation,
+		// the alert event or cooldown update. Capture independent payloads.
+		ruleSnapshot, deviceSnapshot := *rule, *device
+		ruleSnapshot.Notifications = append([]model.AlertNotification(nil), rule.Notifications...)
+		if err := persistence.AfterCommit(ctx, func(workCtx context.Context) {
+			go s.sendNotifications(workCtx, &ruleSnapshot, &deviceSnapshot, triggeredValues)
+		}); err != nil {
+			return err
 		}
 	}
 
 	return nil
+}
+
+func (s *service) sendNotifications(parent context.Context, rule *model.AlertRule, device *model.Device, values map[string]float64) {
+	ctx, cancel := context.WithTimeout(persistence.DetachedContext(parent), 30*time.Second)
+	defer cancel()
+	defer func() {
+		if recover() != nil {
+			logger.C(ctx).Error("Alert notification worker panicked")
+		}
+	}()
+	for _, notif := range rule.Notifications {
+		if ctx.Err() != nil {
+			return
+		}
+		if err := s.notificationSvc.Send(ctx, notif, rule, device, values); err != nil {
+			logger.C(ctx).Errorf("Failed to send notification: %v", err)
+		}
+	}
 }
 
 func (s *service) getLatestMetricsMap(ctx context.Context, deviceID string) (map[string]float64, error) {

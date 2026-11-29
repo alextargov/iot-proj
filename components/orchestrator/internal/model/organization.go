@@ -2,9 +2,8 @@ package model
 
 import "time"
 
-// Organization is a team/workspace grouping users. It is an overlay on the
-// existing per-user tenancy: data ownership remains keyed by tenant_id ==
-// users.id; organizations add membership and per-member roles.
+// Organization is a shared workspace with explicit membership and member roles.
+// Personal resources remain scoped to users.id; shared resources use the org ID.
 type Organization struct {
 	ID          string
 	Name        string
