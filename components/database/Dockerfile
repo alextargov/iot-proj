@@ -23,11 +23,11 @@ ARG TARGETARCH
 ENV DB_HOST=localhost
 ENV DB_PORT=5432
 ENV DB_USER=postgres
-ENV DB_PASSWORD=postgres
 ENV DB_NAME=postgres
 # In-container locations where the files below are copied
 ENV MIGRATIONS_DIR=/migrations
 ENV SEED_FILE=/seeds/seed.sql
+ENV RUN_SEEDS=false
 
 # Working directory
 WORKDIR /migrate
@@ -50,6 +50,7 @@ COPY ./migrate.sh /migrate/migrate.sh
 
 # Make script executable
 RUN chmod +x /migrate/migrate.sh
+USER 65532:65532
 
 # Run migration script as the default command
 CMD ["/migrate/migrate.sh"]
