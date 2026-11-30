@@ -73,7 +73,7 @@ global:
       orchestratorDBName: ""
   schemaMigrator:
     enabled: true
-    seed: true
+    seed: false
     activeDeadlineSeconds: 600
     backoffLimit: 2
     job:

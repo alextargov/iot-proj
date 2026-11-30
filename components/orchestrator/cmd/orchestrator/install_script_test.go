@@ -214,6 +214,9 @@ func TestInstallerKeepsReleaseValuesSeparateAndSupportsHelmVersions(t *testing.T
 				if release == "iot" && strings.Contains(args, "/charts/database/") {
 					t.Fatal("database defaults leaked into the app release")
 				}
+				if release == "iot" && !strings.Contains(args, "/charts/components/values-showcase.yaml\n") {
+					t.Fatal("local installation must explicitly enable its demo dataset")
+				}
 			}
 			data, err := os.ReadFile(sentinel)
 			if err != nil || string(data) != "user-owned sentinel\n" {

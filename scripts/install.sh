@@ -154,7 +154,7 @@ echo "Path to charts: ${CHARTS}"
 # Helm merges maps across values files; the last file wins for conflicting keys.
 # Each release uses its own chart defaults, never the database's mutable state.
 runInstallationStep helm upgrade --install "${HELM_ROLLBACK_FLAG}" --wait --wait-for-jobs --timeout "${TIMEOUT}" \
-  -f "${CHARTS}/values.yaml" -f "${DB_OVERRIDES}" \
+  -f "${CHARTS}/values.yaml" -f "${CHARTS}/values-showcase.yaml" -f "${DB_OVERRIDES}" \
   --create-namespace --namespace "${RELEASE_NS}" iot "${CHARTS}"
 
 STATUS=$(helm status iot -n "${RELEASE_NS}" -o json | jq -er '.info.status')

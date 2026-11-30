@@ -49,10 +49,10 @@
                 mat-raised-button
                 color="primary"
                 type="submit"
-                [disabled]="loginForm.invalid || loading"
+                [disabled]="loginForm.invalid || loading()"
                 class="full-width"
             >
-                @if (loading) {
+                @if (loading()) {
                     <mat-spinner diameter="20"></mat-spinner>
                 } @else {
                     {{ 'Login' | t }}

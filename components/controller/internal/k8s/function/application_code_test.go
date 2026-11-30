@@ -46,14 +46,14 @@ func TestRepeatedExecutionUsesNewBuilderImageAndRollout(t *testing.T) {
 		if err := cli.Get(ctx, client.ObjectKey{Namespace: "test", Name: op.BuilderName(application)}, pod); err != nil {
 			t.Fatal(err)
 		}
-		if got := pod.Spec.Containers[0].Args[2]; got != "--destination=registry/widgets-widget:"+application.Spec.RunID {
+		if got := pod.Spec.Containers[0].Args[2]; got != "--destination=registry/widgets-widget:"+op.ArtifactKey(application) {
 			t.Fatal(got)
 		}
 		deployment := &apps.Deployment{}
 		if err := cli.Get(ctx, client.ObjectKey{Namespace: "test", Name: "widget"}, deployment); err != nil {
 			t.Fatal(err)
 		}
-		if deployment.Spec.Template.Labels[op.RunLabel] != application.Spec.RunID || deployment.Spec.Template.Spec.Containers[0].Image != "registry/widgets-widget:"+application.Spec.RunID {
+		if deployment.Spec.Template.Labels[op.RunLabel] != application.Spec.RunID || deployment.Spec.Template.Spec.Containers[0].Image != "registry/widgets-widget:"+op.ArtifactKey(application) {
 			t.Fatal("stale workload used for new execution")
 		}
 		if deployment.Spec.Template.Spec.Containers[0].ImagePullPolicy != core.PullAlways {
@@ -108,5 +108,80 @@ func TestSourcesRemainBoundedWhenNoBuilderCanStart(t *testing.T) {
 	}
 	if len(items.Items) != 5 {
 		t.Fatalf("failed builder retries retained %d source maps", len(items.Items))
+	}
+}
+
+func TestSourceChangesWithSameRunRebuildAndPruneGenerations(t *testing.T) {
+	for _, oldPhase := range []core.PodPhase{core.PodSucceeded, core.PodFailed} {
+		t.Run(string(oldPhase), func(t *testing.T) {
+			ctx := context.Background()
+			scheme := runtime.NewScheme()
+			for _, register := range []func(*runtime.Scheme) error{op.AddToScheme, core.AddToScheme, apps.AddToScheme} {
+				if err := register(scheme); err != nil {
+					t.Fatal(err)
+				}
+			}
+			application := &op.Application{ObjectMeta: metav1.ObjectMeta{Name: "widget", Namespace: "test", UID: "owner"}, Spec: op.ApplicationSpec{WidgetID: "widget", TenantID: "tenant", RunID: "same-run", ReplicasCount: 1}}
+			cli := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&core.Pod{}).Build()
+			fn := NewFunctionBuilder(cli, "registry/widgets-")
+			var previousImage, previousSource, previousSourceName string
+			for generation := int64(1); generation <= 7; generation++ {
+				application.Generation = generation
+				application.Spec.SourceCode = fmt.Sprintf("source-%d", generation)
+				for retry := 0; retry < 2; retry++ {
+					if err := fn.DeployCodeConfigmapWithOwner(ctx, application, application.Spec.SourceCode); err != nil {
+						t.Fatal(err)
+					}
+					if err := fn.DeployImageBuilderWithOwner(ctx, application); err != nil {
+						t.Fatal(err)
+					}
+					if err := fn.PushFunctionDeploymentWithOwner(ctx, application); err != nil {
+						t.Fatal(err)
+					}
+				}
+				pod := &core.Pod{}
+				if err := cli.Get(ctx, client.ObjectKey{Namespace: "test", Name: op.BuilderName(application)}, pod); err != nil {
+					t.Fatal(err)
+				}
+				if pod.Status.Phase != "" {
+					t.Fatalf("generation %d reused a %s builder", generation, pod.Status.Phase)
+				}
+				deployment := &apps.Deployment{}
+				if err := cli.Get(ctx, client.ObjectKeyFromObject(application), deployment); err != nil {
+					t.Fatal(err)
+				}
+				image := deployment.Spec.Template.Spec.Containers[0].Image
+				if image == previousImage || pod.Spec.Containers[0].Args[2] != "--destination="+image {
+					t.Fatal("generation did not build and roll out a fresh image")
+				}
+				if pod.Labels[op.RunLabel] != "same-run" || deployment.Spec.Template.Labels[op.RunLabel] != "same-run" {
+					t.Fatal("logical run labels must remain stable for execution log lookup")
+				}
+				if previousSourceName != "" {
+					oldSource := &core.ConfigMap{}
+					if err := cli.Get(ctx, client.ObjectKey{Namespace: "test", Name: previousSourceName}, oldSource); err != nil {
+						t.Fatal(err)
+					}
+					if oldSource.Data["server.js"] != previousSource {
+						t.Fatal("new source changed a previous generation's build context")
+					}
+				}
+				pod.Status.Phase = oldPhase
+				if err := cli.Status().Update(ctx, pod); err != nil {
+					t.Fatal(err)
+				}
+				previousImage, previousSource, previousSourceName = image, application.Spec.SourceCode, op.CodeName(application)
+			}
+			pods, sources := &core.PodList{}, &core.ConfigMapList{}
+			if err := cli.List(ctx, pods); err != nil {
+				t.Fatal(err)
+			}
+			if err := cli.List(ctx, sources); err != nil {
+				t.Fatal(err)
+			}
+			if len(pods.Items) != 5 || len(sources.Items) != 5 {
+				t.Fatalf("retained %d builders and %d sources; want 5 each", len(pods.Items), len(sources.Items))
+			}
+		})
 	}
 }

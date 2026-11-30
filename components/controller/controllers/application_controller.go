@@ -134,7 +134,9 @@ func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 		if err := r.statusManager.Deploy(ctx, application); err != nil {
 			return r.handleError(ctx, application, err, opv1alpha1.StateBuildReady, application.Name)
 		}
-		r.Recorder.Event(application, corev1.EventTypeNormal, "DeploymentStarted", "Deployment started")
+		if application.Status.Phase == opv1alpha1.StateDeploymentStarted {
+			r.Recorder.Event(application, corev1.EventTypeNormal, "DeploymentStarted", "Deployment started")
+		}
 	case opv1alpha1.StateDeploymentStarted:
 		// Non-blocking check - requeue if deployment not ready yet
 		result, err := r.statusManager.CheckDeployReady(ctx, application)

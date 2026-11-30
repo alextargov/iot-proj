@@ -1,8 +1,12 @@
 import { AppConfigService, defaultAppConfig } from './app-config.service';
 
-describe('Production API configuration', () => {
+describe('API configuration', () => {
     it('uses same-origin authentication endpoints in production', () => {
         expect(defaultAppConfig(true)).toEqual({ APP_API_URL: '', APP_LOGIN_URL: '/login', APP_REGISTER_URL: '/register' });
+    });
+
+    it('uses same-origin authentication endpoints through the development proxy', () => {
+        expect(defaultAppConfig(false)).toEqual({ APP_API_URL: '', APP_LOGIN_URL: '/login', APP_REGISTER_URL: '/register' });
     });
 
     it('retains explicit deployment overrides', () => {

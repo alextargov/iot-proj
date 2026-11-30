@@ -20,7 +20,7 @@ import (
 type app struct {
 	k8sClient client.Client
 	// imagePrefix is prepended to the per-widget image tag, e.g.
-	// "alextargov/iot-". Workload tags are unique execution IDs.
+	// "alextargov/iot-". Workload tags identify the run and spec generation.
 	imagePrefix string
 	runtime     RuntimeConfig
 }
@@ -50,9 +50,9 @@ func NewFunctionBuilder(k8sClient client.Client, imagePrefix string, options ...
 	return builder
 }
 
-// executionImage returns a unique run-tagged image, never a shared latest tag.
+// executionImage identifies both the logical run and the submitted spec generation.
 func (c *app) executionImage(application *opv1alpha1.Application) string {
-	return fmt.Sprintf("%s%s:%s", c.imagePrefix, application.Name, opv1alpha1.ExecutionKey(application))
+	return fmt.Sprintf("%s%s:%s", c.imagePrefix, application.Name, opv1alpha1.ArtifactKey(application))
 }
 
 // newOwnerReference creates an owner reference to the Application CR for garbage collection
@@ -221,7 +221,7 @@ func (c *app) DeployImageBuilderWithOwner(ctx context.Context, application *opv1
 		if !metav1.IsControlledBy(existing, application) {
 			return fmt.Errorf("builder is owned by another application")
 		}
-		return nil // Already created for this run (including reconcile retries).
+		return nil // Already created for this run/generation (including retries).
 	} else if !kubeerrors.IsNotFound(err) {
 		return err
 	}
@@ -251,20 +251,27 @@ func (c *app) pruneBuilders(ctx context.Context, application *opv1alpha1.Applica
 	})
 	for i := 0; i < len(pods.Items)-5; i++ {
 		p := &pods.Items[i]
-		if !metav1.IsControlledBy(p, application) || p.Labels[opv1alpha1.RunLabel] == opv1alpha1.ExecutionKey(application) {
+		if !metav1.IsControlledBy(p, application) || p.Name == opv1alpha1.BuilderName(application) {
 			continue
 		}
 		if err := c.k8sClient.Delete(ctx, p); err != nil && !kubeerrors.IsNotFound(err) {
 			return err
 		}
-		cm := &apiv1.ConfigMap{}
-		key := types.NamespacedName{Name: application.Name + "-code-" + p.Labels[opv1alpha1.RunLabel], Namespace: application.Namespace}
-		if err := c.k8sClient.Get(ctx, key, cm); err == nil && metav1.IsControlledBy(cm, application) {
-			if err := c.k8sClient.Delete(ctx, cm); err != nil && !kubeerrors.IsNotFound(err) {
+		// Follow the mounted source rather than reconstructing a name from the
+		// logical run label: several retained generations can share that label.
+		for _, volume := range p.Spec.Volumes {
+			if volume.Name != application.Name || volume.ConfigMap == nil {
+				continue
+			}
+			cm := &apiv1.ConfigMap{}
+			key := types.NamespacedName{Name: volume.ConfigMap.Name, Namespace: application.Namespace}
+			if err := c.k8sClient.Get(ctx, key, cm); err == nil && metav1.IsControlledBy(cm, application) {
+				if err := c.k8sClient.Delete(ctx, cm); err != nil && !kubeerrors.IsNotFound(err) {
+					return err
+				}
+			} else if err != nil && !kubeerrors.IsNotFound(err) {
 				return err
 			}
-		} else if err != nil && !kubeerrors.IsNotFound(err) {
-			return err
 		}
 	}
 	return nil
@@ -295,6 +302,8 @@ func (c *app) DeleteImageBuilder(ctx context.Context, name, namespace string) er
 func (c *app) PushFunctionDeploymentWithOwner(ctx context.Context, application *opv1alpha1.Application) error {
 	automountToken := false
 	replicaPtr := int32(application.Spec.ReplicasCount)
+	workloadLabels := opv1alpha1.ExecutionLabels(application, "workload")
+	workloadLabels["app"] = application.Name
 	deployment := &appsv1.Deployment{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:            application.Name,
@@ -310,13 +319,7 @@ func (c *app) PushFunctionDeploymentWithOwner(ctx context.Context, application *
 			},
 			Template: apiv1.PodTemplateSpec{
 				ObjectMeta: metav1.ObjectMeta{
-					Labels: map[string]string{
-						"app":                     application.Name,
-						opv1alpha1.RunLabel:       opv1alpha1.ExecutionKey(application),
-						opv1alpha1.WidgetLabel:    application.Spec.WidgetID,
-						opv1alpha1.TenantLabel:    application.Spec.TenantID,
-						opv1alpha1.ComponentLabel: "workload",
-					},
+					Labels: workloadLabels,
 				},
 				Spec: apiv1.PodSpec{
 					AutomountServiceAccountToken: &automountToken,

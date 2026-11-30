@@ -12,6 +12,7 @@ import { GlobalErrorHandler } from './core/error-handler/global-error-handler';
 import { SharedModule } from './shared/shared.module';
 import { HttpClientModule } from '@angular/common/http';
 import { MonacoEditorModule } from 'ngx-monaco-editor-v2';
+import { provideCharts, withDefaultRegisterables } from 'ng2-charts';
 
 @NgModule({
     declarations: [AppComponent],
@@ -31,6 +32,8 @@ import { MonacoEditorModule } from 'ngx-monaco-editor-v2';
         }),
     ],
     providers: [
+        // Shared by all lazy-loaded chart views, regardless of navigation order.
+        provideCharts(withDefaultRegisterables()),
         {
             provide: 'app.config',
             // tslint:disable-next-line no-string-literal

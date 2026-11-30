@@ -29,16 +29,15 @@ type LogReader interface {
 }
 
 type Service struct {
-	transact    persistence.Transactioner
-	widgets     WidgetService
-	scheduler   k8s.Scheduler
-	logs        LogReader
-	repo        Repository
-	triggerGate chan struct{}
+	transact  persistence.Transactioner
+	widgets   WidgetService
+	scheduler k8s.Scheduler
+	logs      LogReader
+	repo      Repository
 }
 
 func NewService(tx persistence.Transactioner, widgets WidgetService, scheduler k8s.Scheduler, logs LogReader) *Service {
-	return &Service{transact: tx, widgets: widgets, scheduler: scheduler, logs: logs, repo: NewRepository(), triggerGate: make(chan struct{}, 1)}
+	return &Service{transact: tx, widgets: widgets, scheduler: scheduler, logs: logs, repo: NewRepository()}
 }
 
 func (s *Service) transaction(ctx context.Context, fn func(context.Context) error) error {
@@ -90,12 +89,8 @@ func (s *Service) Trigger(ctx context.Context, widgetID, trigger string, app *k8
 	if trigger != "MANUAL" && trigger != "SCHEDULED" && trigger != "UPDATE" {
 		return nil, fmt.Errorf("invalid execution trigger")
 	}
-	select {
-	case s.triggerGate <- struct{}{}:
-		defer func() { <-s.triggerGate }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	// submit serializes each widget through its database row lock. Do not gate
+	// unrelated triggers behind cluster calls before they can durably enqueue.
 	var widget *model.Widget
 	if err := s.transaction(ctx, func(ctx context.Context) error {
 		var err error
