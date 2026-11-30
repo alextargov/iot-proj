@@ -4,17 +4,25 @@
     [class.app__wrapper--handset]="isHandset"
     [class.app__wrapper--sidebar-open]="sidebarOpen"
     [class.app__wrapper--kiosk]="isKiosk"
+    [cdkTrapFocus]="isHandset && sidebarOpen && !isKiosk"
 >
-    @if (isHandset) {
+    @if (isHandset && !isKiosk) {
+        <header class="app__mobile-header">
         <button
             mat-icon-button
             class="app__menu-toggle"
             (click)="toggleSidebar()"
             [attr.aria-label]="(sidebarOpen ? 'Close navigation menu' : 'Open navigation menu') | t"
             [attr.aria-expanded]="sidebarOpen"
+            aria-controls="app-navigation"
         >
             <mat-icon>{{ sidebarOpen ? 'close' : 'menu' }}</mat-icon>
         </button>
+        <span class="app__mobile-title">{{ navigationTitle | t }}</span>
+        @if (isLoggedIn) {
+            <span class="app__mobile-workspace">{{ workspaceContext.active?.isPersonal ? ('Personal workspace' | t) : workspaceContext.active?.name }}</span>
+        }
+        </header>
 
         @if (sidebarOpen) {
             <button type="button" tabindex="-1"
@@ -25,33 +33,11 @@
         }
     }
 
-    <aside class="app__left-panel" [attr.inert]="isHandset && !sidebarOpen ? '' : null" [attr.aria-label]="'Main navigation' | t">
-        <div class="app__user-info">
-            <div class="app__user-header">
-                <div class="app__user-details">
-                    <h4 class="name">{{ currentUsername || ('Guest' | t) }}</h4>
-                    @if (currentUserRole) {
-                        <p class="designation">{{ currentUserRole | t }}</p>
-                    }
-                </div>
-                @if (isLoggedIn) {
-                    <app-connection-status class="app__conn-status"></app-connection-status>
-                    <button
-                        mat-icon-button
-                        class="app__theme-btn"
-                        (click)="toggleTheme()"
-                        [matTooltip]="(theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode') | t"
-                        [attr.aria-label]="(theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode') | t"
-                    >
-                        <mat-icon>{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
-                    </button>
-                    <button mat-icon-button class="app__logout-btn" (click)="onLogoutClick()" [matTooltip]="'Logout' | t" [attr.aria-label]="'Logout' | t">
-                        <mat-icon>logout</mat-icon>
-                    </button>
-                }
-            </div>
-        </div>
-
+    <aside id="app-navigation" class="app__left-panel" [attr.inert]="isHandset && !sidebarOpen ? '' : null" [attr.aria-label]="'Main navigation' | t">
+        <a class="app__brand" [routerLink]="isLoggedIn ? '/home' : '/login'">
+            <span class="app__brand-icon"><mat-icon>hub</mat-icon></span>
+            <span>{{ 'IoT Platform' | t }}<small>{{ 'Connect. Observe. Automate.' | t }}</small></span>
+        </a>
         <div class="app__selectors">
             <label for="app-language">{{ 'Language' | t }}</label>
             <select id="app-language" [ngModel]="i18n.locale" (ngModelChange)="setLocale($event)"><option value="en">English</option><option value="de">Deutsch</option></select>
@@ -75,11 +61,11 @@
 
         @if (isLoggedIn) {
             <nav class="app__nav" [attr.aria-label]="'Main navigation' | t">
-                <mat-divider></mat-divider>
+                <p class="app__nav-label">{{ 'Monitor' | t }}</p>
 
                 <button mat-button class="menu-button" routerLink="/home" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
-                    <mat-icon>home</mat-icon>
-                    <span>{{ 'Home' | t }}</span>
+                    <mat-icon>space_dashboard</mat-icon>
+                    <span>{{ 'Overview' | t }}</span>
                 </button>
 
                 <!-- Dashboards Submenu -->
@@ -145,12 +131,12 @@
                     </div>
                 </mat-expansion-panel>
 
-                <button mat-button class="menu-button" routerLink="/widgets" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
-                    <mat-icon>widgets</mat-icon>
-                    <span>{{ 'Widgets' | t }}</span>
+                <button mat-button class="menu-button" routerLink="/alerts" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
+                    <mat-icon>notifications_active</mat-icon>
+                    <span>{{ 'Alerts' | t }}</span>
                 </button>
 
-                <mat-divider></mat-divider>
+                <p class="app__nav-label">{{ 'Connect' | t }}</p>
 
                 <button mat-button class="menu-button" routerLink="/devices" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>memory</mat-icon>
@@ -159,9 +145,10 @@
                 <button mat-button class="menu-button" routerLink="/device-tools/groups" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page"><mat-icon>folder</mat-icon><span>{{ 'Device groups' | t }}</span></button>
                 <button mat-button class="menu-button" routerLink="/device-tools/simulators" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page"><mat-icon>science</mat-icon><span>{{ 'Device simulators' | t }}</span></button>
                 <button mat-button class="menu-button" routerLink="/device-tools/discovery" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page"><mat-icon>radar</mat-icon><span>{{ 'Discovery candidates' | t }}</span></button>
-                <button mat-button class="menu-button" routerLink="/alerts" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
-                    <mat-icon>notifications_active</mat-icon>
-                    <span>{{ 'Alerts' | t }}</span>
+                <p class="app__nav-label">{{ 'Automate' | t }}</p>
+                <button mat-button class="menu-button" routerLink="/widgets" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
+                    <mat-icon>account_tree</mat-icon>
+                    <span>{{ 'Widgets' | t }}</span>
                 </button>
                 <button mat-button class="menu-button" routerLink="/rules" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>rule</mat-icon>
@@ -176,6 +163,7 @@
                     <span>{{ 'Data model' | t }}</span>
                 </button>
                 @if (isAdmin) {
+                <p class="app__nav-label">{{ 'Manage' | t }}</p>
                 <button mat-button class="menu-button" routerLink="/admin" routerLinkActive="menu-button--active" ariaCurrentWhenActive="page">
                     <mat-icon>admin_panel_settings</mat-icon>
                     <span>{{ 'Admin' | t }}</span>
@@ -183,9 +171,34 @@
                 }
             </nav>
         }
+        <div class="app__user-info">
+            <div class="app__user-header">
+                <div class="app__user-details">
+                    <a class="name" [routerLink]="isLoggedIn ? '/profile' : '/login'">{{ currentUsername || ('Guest' | t) }}</a>
+                    @if (currentUserRole) {
+                        <p class="designation">{{ currentUserRole | t }}</p>
+                    }
+                </div>
+                @if (isLoggedIn) {
+                    <app-connection-status class="app__conn-status"></app-connection-status>
+                    <button
+                        mat-icon-button
+                        class="app__theme-btn"
+                        (click)="toggleTheme()"
+                        [matTooltip]="(theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode') | t"
+                        [attr.aria-label]="(theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode') | t"
+                    >
+                        <mat-icon>{{ theme === 'dark' ? 'light_mode' : 'dark_mode' }}</mat-icon>
+                    </button>
+                    <button mat-icon-button class="app__logout-btn" (click)="onLogoutClick()" [matTooltip]="'Logout' | t" [attr.aria-label]="'Logout' | t">
+                        <mat-icon>logout</mat-icon>
+                    </button>
+                }
+            </div>
+        </div>
     </aside>
 
-    <main class="app__right-panel" id="main-content" tabindex="-1" [attr.aria-label]="'Main content' | t">
+    <main class="app__right-panel" id="main-content" tabindex="-1" [attr.inert]="isHandset && sidebarOpen && !isKiosk ? '' : null" [attr.aria-label]="'Main content' | t">
         <router-outlet></router-outlet>
     </main>
 </div>

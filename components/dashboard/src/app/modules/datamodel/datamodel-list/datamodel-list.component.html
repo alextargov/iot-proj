@@ -3,7 +3,7 @@
     [buttons]="buttons"
 ></app-content-header>
 
-<div class="datamodel-list__container">
+<div class="datamodel-list__container resource-list">
     <!-- Import file input (hidden) -->
     <input
         type="file"
@@ -42,6 +42,7 @@
             />
         </mat-form-field>
 
+        <div class="operations-table-scroll" role="region" tabindex="0" [attr.aria-label]="'Data Models' | t">
         <table
             mat-table
             [dataSource]="dataSource"
@@ -144,6 +145,7 @@
                 class="example-detail-row"
             ></tr>
         </table>
+        </div>
 
         <mat-paginator
             [pageSizeOptions]="[10, 25, 50]"

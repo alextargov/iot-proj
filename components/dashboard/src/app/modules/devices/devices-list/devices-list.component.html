@@ -1,6 +1,6 @@
 <app-content-header title="Devices" [buttons]="buttons"></app-content-header>
 
-<div class="device-list__container">
+<div class="device-list__container resource-list">
     <!-- Import file input (hidden) -->
     <input
         type="file"
@@ -11,15 +11,15 @@
     />
 
     <div class="device-list__filters">
-        <mat-form-field appearance="outline"><mat-label>{{ 'Group' | t }}</mat-label><mat-select [value]="activeGroupFilter" (selectionChange)="selectGroupFilter($event.value)"><mat-option [value]="null">{{ 'All groups' | t }}</mat-option>@for (group of deviceGroups; track group.id) { <mat-option [value]="group.id">{{ group.name }}</mat-option> }</mat-select></mat-form-field>
-        <mat-form-field class="device-list__search" appearance="outline">
+        <mat-form-field class="device-list__search" appearance="outline" subscriptSizing="dynamic">
             <mat-label>{{ 'Search devices' | t }}</mat-label>
             <input matInput (keyup)="applyFilter($event)" [placeholder]="'Filter by name or description' | t" #searchInput>
             <mat-icon matSuffix>search</mat-icon>
         </mat-form-field>
+        <mat-form-field appearance="outline" subscriptSizing="dynamic"><mat-label>{{ 'Group' | t }}</mat-label><mat-select [value]="activeGroupFilter" (selectionChange)="selectGroupFilter($event.value)"><mat-option [value]="null">{{ 'All groups' | t }}</mat-option>@for (group of deviceGroups; track group.id) { <mat-option [value]="group.id">{{ group.name }}</mat-option> }</mat-select></mat-form-field>
 
         @if (availableTags.length) {
-            <mat-form-field class="device-list__tag-select" appearance="outline">
+            <mat-form-field class="device-list__tag-select" appearance="outline" subscriptSizing="dynamic">
                 <mat-label>{{ 'Filter by tag' | t }}</mat-label>
                 <mat-select
                     [value]="activeTagFilter"
@@ -65,7 +65,7 @@
             [retry]="reload.bind(this)"
         ></app-error-state>
     } @else {
-    <table class="device-list__table" mat-table [dataSource]="dataSource" matSort>
+    <table class="device-list__table responsive-table" mat-table [dataSource]="dataSource" matSort>
         <!-- Name Column -->
         <ng-container matColumnDef="name">
             <th
@@ -77,6 +77,7 @@
                 {{ 'Name' | t }}
             </th>
             <td
+                [attr.data-label]="'Name' | t"
                 class="device-list__table-definition"
                 mat-cell
                 *matCellDef="let element"
@@ -103,6 +104,7 @@
                 {{ 'Description' | t }}
             </th>
             <td
+                [attr.data-label]="'Description' | t"
                 class="device-list__table-definition"
                 mat-cell
                 *matCellDef="let element"
@@ -121,6 +123,7 @@
                 {{ 'Tags' | t }}
             </th>
             <td
+                [attr.data-label]="'Tags' | t"
                 class="device-list__table-definition"
                 mat-cell
                 *matCellDef="let element"
@@ -159,6 +162,7 @@
                 {{ 'Status' | t }}
             </th>
             <td
+                [attr.data-label]="'Status' | t"
                 class="device-list__table-definition"
                 mat-cell
                 *matCellDef="let element"

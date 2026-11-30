@@ -19,12 +19,12 @@
     &__step {
         display: flex;
         flex-direction: column;
-        height: calc(100vh - 200px);
+        min-height: 100%;
     }
 
     &__step-content {
         flex: 1;
-        overflow: auto;
+        min-width: 0;
         padding: 0 0 1rem 0;
     }
 
@@ -32,9 +32,11 @@
         display: flex;
         justify-content: space-between;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
         padding: 1rem 0;
         border-top: 1px solid rgba(0, 0, 0, 0.12);
-        background: #fff;
+        background: var(--app-surface);
         margin-top: auto;
 
         &-left {
@@ -151,6 +153,9 @@
 
         &-item {
             display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            overflow-wrap: anywhere;
             padding: 0.5rem 0;
             border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 

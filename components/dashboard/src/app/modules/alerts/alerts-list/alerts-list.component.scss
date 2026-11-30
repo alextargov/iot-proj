@@ -3,6 +3,8 @@
 
     .header {
         display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
         justify-content: space-between;
         align-items: center;
         margin-bottom: 24px;
@@ -50,6 +52,7 @@
 
         .alerts-search {
             flex: 1 1 280px;
+            min-width: 0;
             max-width: 360px;
         }
 

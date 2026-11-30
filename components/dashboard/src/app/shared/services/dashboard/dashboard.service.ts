@@ -40,8 +40,10 @@ export interface DashboardOverview {
     stats: DashboardStats;
     devices: DeviceInfoFragment[];
     widgets: WidgetInfoFragment[];
-    /** Count of alert events still in the TRIGGERED (unacknowledged) state. */
-    openAlerts: number;
+    /** Unacknowledged events in the loaded page; null means unavailable. */
+    openAlerts: number | null;
+    /** The API has more events, so the displayed count is only a lower bound. */
+    hasMoreAlertEvents: boolean;
 }
 
 @Injectable({
@@ -58,8 +60,10 @@ export class DashboardService {
     public deviceStats(devices: DeviceInfoFragment[]): DeviceStats {
         return {
             total: devices.length,
-            active: devices.filter((d) => d.status === DeviceStatus.Active).length,
-            error: devices.filter((d) => d.status === DeviceStatus.Error).length,
+            active: devices.filter((d) => d.status === DeviceStatus.Active)
+                .length,
+            error: devices.filter((d) => d.status === DeviceStatus.Error)
+                .length,
             unreachable: devices.filter(
                 (d) => d.status === DeviceStatus.Unreachable
             ).length,
@@ -72,7 +76,8 @@ export class DashboardService {
     public widgetStats(widgets: WidgetInfoFragment[]): WidgetStats {
         return {
             total: widgets.length,
-            active: widgets.filter((w) => w.status === WidgetStatus.Active).length,
+            active: widgets.filter((w) => w.status === WidgetStatus.Active)
+                .length,
             inactive: widgets.filter((w) => w.status === WidgetStatus.Inactive)
                 .length,
         };
@@ -81,25 +86,44 @@ export class DashboardService {
     /** One-shot load of everything the Home page renders. */
     public getOverview(): Observable<DashboardOverview> {
         return forkJoin({
-            devices: this.getAllDevicesGql.fetch({ fetchPolicy: 'network-only' }),
-            widgets: this.getAllWidgetsGql.fetch({ fetchPolicy: 'network-only' }),
-            // Alert events are optional context; a failure here must not sink the
-            // whole overview, so swallow it and report zero open alerts.
-            openAlerts: this.getAlertEventsGql
+            devices: this.getAllDevicesGql.fetch({
+                fetchPolicy: 'network-only',
+            }),
+            widgets: this.getAllWidgetsGql.fetch({
+                fetchPolicy: 'network-only',
+            }),
+            // Keep the overview usable if alerts fail, without implying all clear.
+            alerts: this.getAlertEventsGql
                 .fetch({
                     variables: { first: 100 },
                     fetchPolicy: 'network-only',
                 })
                 .pipe(
-                    map((res) =>
-                        (res.data?.alertEvents?.data ?? []).filter(
-                            (e) => e.status === AlertEventStatus.Triggered
-                        ).length
-                    ),
-                    catchError(() => of(0))
+                    map((res) => {
+                        const page = res.data?.alertEvents;
+                        return {
+                            openAlerts: page
+                                ? page.data.filter(
+                                      (e) =>
+                                          e.status ===
+                                          AlertEventStatus.Triggered
+                                  ).length
+                                : null,
+                            // The current alert API reports hasNextPage=false
+                            // even when its LIMIT truncates the result. This is
+                            // the first page, so totalCount also proves truncation.
+                            hasMoreAlertEvents:
+                                !!page &&
+                                (page.pageInfo.hasNextPage ||
+                                    page.totalCount > page.data.length),
+                        };
+                    }),
+                    catchError(() =>
+                        of({ openAlerts: null, hasMoreAlertEvents: false })
+                    )
                 ),
         }).pipe(
-            map(({ devices, widgets, openAlerts }) => {
+            map(({ devices, widgets, alerts }) => {
                 const deviceList = (devices.data?.devices ?? []).filter(
                     (d): d is DeviceInfoFragment => !!d
                 );
@@ -115,7 +139,7 @@ export class DashboardService {
                     },
                     devices: deviceList,
                     widgets: widgetList,
-                    openAlerts,
+                    ...alerts,
                 };
             })
         );

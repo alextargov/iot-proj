@@ -28,7 +28,7 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
-    min-width: 400px;
+    min-width: 0;
 }
 
 .section-label {
@@ -45,7 +45,7 @@
 
 .widget-type-grid {
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 80px), 1fr));
     gap: 8px;
 }
 
@@ -95,10 +95,12 @@
 
 .row {
     display: flex;
+    flex-wrap: wrap;
     gap: 16px;
 
     mat-form-field {
-        flex: 1;
+        flex: 1 1 160px;
+        min-width: 0;
     }
 }
 

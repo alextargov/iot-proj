@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 .menu-button {
     width: 100%;
     display: flex;
@@ -26,6 +28,7 @@
 
 // Dashboard submenu
 .dashboard-submenu {
+    @include mat.expansion-overrides((header-indicator-color: var(--app-sidebar-text)));
     background: transparent !important;
     box-shadow: none !important;
     color: #fff;
@@ -97,6 +100,7 @@
             }
         }
 
+        &:focus-within,
         &--active {
             background-color: rgba(255, 255, 255, 0.15);
 
@@ -139,9 +143,8 @@
         }
 
         &-menu-btn {
-            width: 24px !important;
-            height: 24px !important;
-            line-height: 24px !important;
+            width: 44px;
+            height: 44px;
 
             mat-icon {
                 font-size: 16px;
@@ -181,16 +184,21 @@
 }
 
 .name {
-    margin-top: 8px;
-    margin-bottom: 0;
-    font-weight: normal;
-    font-size: 1rem;
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 0.875rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .designation {
-    margin-top: 2px;
-    font-size: 0.7rem;
-    color: rgba(255, 255, 255, 0.6);
+    margin: 4px 0 0;
+    font-size: 0.65rem;
+    letter-spacing: 0.8px;
+    color: rgba(255, 255, 255, 0.75);
 }
 
 mat-divider {
@@ -203,10 +211,11 @@ mat-divider {
     &__wrapper {
         display: flex;
         height: 100vh;
+        height: 100dvh;
         overflow: hidden;
-        padding: 16px;
+        padding: clamp(8px, 1vw, 16px);
         box-sizing: border-box;
-        gap: 16px;
+        gap: clamp(8px, 1vw, 16px);
         position: relative;
     }
 
@@ -241,6 +250,7 @@ mat-divider {
         overflow-y: auto;
         overflow-x: hidden;
         transition: transform 0.25s ease;
+        overscroll-behavior: contain;
 
         &::-webkit-scrollbar {
             width: 4px;
@@ -258,39 +268,57 @@ mat-divider {
 
     // ---- Responsive (handset) ----
     &__menu-toggle {
+        flex-shrink: 0;
+        color: var(--app-sidebar-text);
+    }
+
+    &__mobile-header {
         position: fixed;
-        top: 20px;
-        left: 20px;
+        inset: 0 0 auto;
         z-index: 1002;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-height: 56px;
+        padding: env(safe-area-inset-top) max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
         background: var(--app-sidebar-bg);
         color: var(--app-sidebar-text);
         box-shadow: var(--app-shadow);
     }
 
+    &__mobile-title { font-size: 16px; font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__mobile-workspace { margin-left: auto; max-width: 40%; font-size: 11px; opacity: 0.8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
     &__backdrop {
         position: fixed;
         inset: 0;
+        border: 0;
+        padding: 0;
         background: rgba(0, 0, 0, 0.45);
         z-index: 1000;
     }
 
     &__wrapper--handset {
-        padding: 16px;
+        padding: calc(56px + env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 
         .app__left-panel {
             position: fixed;
             top: 0;
             left: 0;
             bottom: 0;
-            width: 260px;
+            width: min(320px, calc(100vw - 40px));
+            box-sizing: border-box;
             border-radius: 0;
             z-index: 1001;
             transform: translateX(-110%);
-            padding-top: 64px;
+            padding-top: calc(72px + env(safe-area-inset-top));
+            padding-bottom: max(16px, env(safe-area-inset-bottom));
         }
 
         .app__right-panel {
             width: 100%;
+            border: 0;
+            border-radius: 0;
         }
     }
 
@@ -309,20 +337,24 @@ mat-divider {
     }
 
     &__user-info {
-        margin-bottom: 8px;
-        padding-bottom: 8px;
+        margin-top: 20px;
+        padding: 16px 0 0;
+        border-top: 1px solid rgba(255, 255, 255, 0.16);
     }
 
     &__user-header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
+        gap: 0;
+        flex-wrap: wrap;
     }
 
     &__user-details {
-        flex: 1;
+        flex: 1 1 calc(100% - 24px);
         min-width: 0;
+        text-align: left;
+        margin-bottom: 8px;
     }
 
     &__logout-btn {
@@ -349,25 +381,25 @@ mat-divider {
     &__right-panel {
         flex: 1;
         min-width: 0;
-        background: #fff;
-        border-radius: 10px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+        background: var(--app-surface);
+        border-radius: var(--app-radius);
+        border: 1px solid var(--app-border);
         display: flex;
         flex-direction: column;
         overflow: hidden;
     }
 }
 
-::ng-deep .mat-horizontal-stepper-content {
-    height: 100%;
-}
-
-::ng-deep .mat-horizontal-content-container {
-    height: 100%;
-    padding-bottom: 0 !important;
-}
 .app__skip-link { position: fixed; left: 12px; top: -100px; z-index: 10000; padding: 12px; border: 1px solid var(--app-border); border-radius: var(--app-radius); font: inherit; cursor: pointer; background: var(--app-surface); color: var(--app-text); }
 .app__skip-link:focus { top: 12px; }
-.app__selectors { display: grid; gap: 8px; padding: 12px 16px; color: var(--app-sidebar-text); }
-.app__selectors select { width: 100%; min-height: 36px; padding: 6px; border-radius: var(--app-radius-sm); background: var(--app-surface); color: var(--app-text); }
+.app__selectors { display: grid; gap: 8px; padding: 16px 0; color: var(--app-sidebar-text); text-align: left; font-size: 12px; }
+.app__selectors select { width: 100%; min-height: 44px; padding: 6px; border-radius: var(--app-radius-sm); background: var(--app-surface); color: var(--app-text); }
 .dashboard-submenu__item-info { color: inherit; min-width: 0; text-align: left; }
+.app__brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; text-align: left; font-weight: 600; font-size: 17px; padding: 8px 0 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.16); }
+.app__brand small { display: block; font-size: 10px; color: rgba(255, 255, 255, 0.75); font-weight: 400; margin-top: 5px; }
+.app__brand-icon { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: rgba(255, 255, 255, 0.12); }
+.app__nav-label { color: rgba(255, 255, 255, 0.65); font-size: 10px; font-weight: 500; letter-spacing: 1.5px; text-transform: uppercase; margin: 20px 12px 8px; }
+.app__nav > .menu-button { flex-shrink: 0; min-height: 44px; margin: 2px 0; }
+.app__wrapper--kiosk.app__wrapper--handset { padding: 0; }
+@media (hover: none) { .dashboard-submenu__item-actions { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .app__left-panel, .menu-button { transition: none; } }

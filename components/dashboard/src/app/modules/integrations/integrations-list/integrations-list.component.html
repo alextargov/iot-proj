@@ -36,6 +36,7 @@
             />
         </mat-form-field>
 
+        <div class="operations-table-scroll" role="region" tabindex="0" [attr.aria-label]="'Integrations' | t">
         <table
             mat-table
             [dataSource]="dataSource"
@@ -106,6 +107,7 @@
                 </td>
             </tr>
         </table>
+        </div>
 
         <mat-paginator
             [pageSizeOptions]="[10, 25, 50]"

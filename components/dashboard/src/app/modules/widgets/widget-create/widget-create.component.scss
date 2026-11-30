@@ -19,22 +19,38 @@
     &__step {
         display: flex;
         flex-direction: column;
-        height: calc(100vh - 200px); // Account for header and stepper nav
+        min-height: 100%;
     }
 
     &__step-content {
         flex: 1;
-        overflow: auto;
+        min-width: 0;
         padding: 0 0 1rem 0;
+    }
+
+    &__step--logic {
+        height: 100%;
+
+        .widget-create__step-content {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .widget-create__logic-blockly {
+            flex: 1;
+            height: auto;
+        }
     }
 
     &__step-footer {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
         padding: 1rem 0;
         border-top: 1px solid rgba(0, 0, 0, 0.12);
-        background: #fff;
+        background: var(--app-surface);
         margin-top: auto;
 
         &-left {
@@ -50,7 +66,9 @@
     }
 
     &__details {
-        display: flex;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+        gap: 24px;
 
         &-form {
             display: flex;
@@ -64,7 +82,6 @@
 
         &-devices {
             width: 100%;
-            margin-left: 5rem;
 
             &-select {
                 width: 100%;
@@ -99,6 +116,9 @@
 
         &-item {
             display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            overflow-wrap: anywhere;
             padding: 0.5rem 0;
             border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 
@@ -142,7 +162,7 @@
 
         &-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
             gap: 1rem;
         }
     }

@@ -2,7 +2,10 @@
 // component renders correctly regardless of any global utility stylesheet.
 :host {
     display: block;
+    min-width: 0;
+    max-width: 100%;
 }
+mat-form-field { max-width: 100%; }
 
 .flex {
     display: flex;
@@ -49,7 +52,7 @@
     border-left: 2px solid rgba(0, 0, 0, 0.08);
 
     .enum-field {
-        min-width: 16rem;
+        min-width: min(16rem, 100%);
     }
 }
 

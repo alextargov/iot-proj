@@ -2,7 +2,8 @@
     &__form {
         display: flex;
         flex-direction: column;
-        min-width: 420px;
+        min-width: 0;
+        width: 100%;
         max-width: 520px;
         padding-top: 8px;
     }

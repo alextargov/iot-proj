@@ -41,10 +41,12 @@
 
     .form-row {
         display: flex;
+        flex-wrap: wrap;
         gap: 16px;
 
         mat-form-field {
-            flex: 1;
+            flex: 1 1 180px;
+            min-width: 0;
         }
     }
 
@@ -73,11 +75,13 @@
 
         .condition-fields {
             display: flex;
+            flex-wrap: wrap;
             gap: 12px;
             align-items: flex-start;
 
             mat-form-field {
-                flex: 1;
+                flex: 1 1 180px;
+                min-width: 0;
             }
 
             .operator-field {
@@ -129,6 +133,7 @@
 
     .form-actions {
         display: flex;
+        flex-wrap: wrap;
         justify-content: flex-end;
         gap: 12px;
         margin-top: 24px;

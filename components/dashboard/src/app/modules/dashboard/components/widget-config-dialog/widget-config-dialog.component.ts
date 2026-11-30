@@ -1,5 +1,6 @@
 import {ChangeDetectorRef, Component, Inject, OnInit} from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS } from '@angular/material/form-field';
 import {
     AbstractControl,
     FormArray,
@@ -32,6 +33,7 @@ export interface WidgetConfigDialogResult {
     selector: 'app-widget-config-dialog',
     templateUrl: './widget-config-dialog.component.html',
     styleUrls: ['./widget-config-dialog.component.scss'],
+    providers: [{ provide: MAT_FORM_FIELD_DEFAULT_OPTIONS, useValue: { subscriptSizing: 'dynamic' } }],
 })
 export class WidgetConfigDialogComponent implements OnInit {
     form: FormGroup;

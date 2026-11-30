@@ -1,17 +1,19 @@
 /* You can add global styles to this file, and also import other style files */
 @use 'styles/tokens';
+@use 'styles/responsive';
 
-.operations-panel { padding: 20px; background: var(--app-surface); border: 1px solid var(--app-border); border-radius: var(--app-radius); }
-.operations-page { padding: 24px; overflow: auto; }
+.operations-panel { min-width: 0; padding: clamp(12px, 2vw, 20px); background: var(--app-surface); border: 1px solid var(--app-border); border-radius: var(--app-radius); }
+.operations-page { padding: var(--app-page-gutter); overflow: auto; }
 .operations-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .operations-toolbar h2 { margin: 0; flex: 1; }
-.operations-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
-.operations-table-scroll { overflow: auto; }
+.operations-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 16px; }
+.operations-form > * { min-width: 0; }
+.operations-table-scroll { min-width: 0; max-width: 100%; overflow: auto; overscroll-behavior-x: contain; }
 .operations-table { width: 100%; border-collapse: collapse; text-align: left; }
 .operations-table th, .operations-table td { padding: 12px; border-bottom: 1px solid var(--app-border); overflow-wrap: anywhere; }
 .operations-table th { color: var(--app-text-muted); }
 .operations-logs { max-height: 400px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: 16px; background: var(--app-surface-2); }
-.operations-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.operations-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
 .operations-error { color: var(--app-danger); }
 :focus-visible { outline: 3px solid var(--app-accent); outline-offset: 3px; }
 
@@ -57,6 +59,8 @@ router-outlet + * {
     display: flex;
     flex-direction: column;
     min-height: 0;
+    min-width: 0;
+    overflow: auto;
 }
 
 /* Dark-mode surface overrides.
