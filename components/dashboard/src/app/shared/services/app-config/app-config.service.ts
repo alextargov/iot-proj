@@ -8,8 +8,9 @@ export interface IAppConfigInterface {
     APP_REGISTER_URL: string;
 }
 
-export function defaultAppConfig(production = environment.production): IAppConfigInterface {
-    return { APP_API_URL: production ? '' : 'http://localhost:8080', APP_LOGIN_URL: '/login', APP_REGISTER_URL: '/register' };
+export function defaultAppConfig(_production = environment.production): IAppConfigInterface {
+    // Development uses Angular's proxy; deployed builds use the ingress routes.
+    return { APP_API_URL: '', APP_LOGIN_URL: '/login', APP_REGISTER_URL: '/register' };
 }
 
 @Injectable({ providedIn: 'root' })

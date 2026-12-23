@@ -7,7 +7,7 @@
     (selectionChange)="onSelectionChange($event)"
     #stepper
     orientation="horizontal"
-    class="widget-create__container"
+    class="widget-create__container responsive-stepper"
 >
     <mat-step [stepControl]="detailsFormGroup">
         <ng-template matStepLabel>{{ 'Widget details' | t }}</ng-template>
@@ -151,7 +151,7 @@
     <mat-step>
         <ng-template matStepLabel>{{ 'Widget logic' | t }}</ng-template>
 
-        <div class="widget-create__step">
+        <div class="widget-create__step widget-create__step--logic">
             <div class="widget-create__step-content">
                 @if (isLoaded) {
                     <ngx-blockly

@@ -1,9 +1,11 @@
 .rules-container {
-    padding: 24px;
+    padding: var(--app-page-gutter);
 }
 
 .header {
     display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
     justify-content: space-between;
     align-items: center;
     margin-bottom: 24px;

@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { AuthService } from '../../shared/services/auth/auth.service';
 import { EventBusService } from '../../shared/services/eventbus/eventbus.service';
@@ -13,7 +13,8 @@ import { Router } from '@angular/router';
 })
 export class LoginComponent {
     loginForm: FormGroup;
-    public loading = false;
+    // Async HTTP callbacks must notify Angular's zoneless change detection.
+    public readonly loading = signal(false);
     public hidePassword = true;
 
     constructor(
@@ -30,11 +31,11 @@ export class LoginComponent {
     }
 
     onSubmit() {
-        if (this.loginForm.invalid || this.loading) {
+        if (this.loginForm.invalid || this.loading()) {
             return;
         }
 
-        this.loading = true;
+        this.loading.set(true);
         this.authService
             .loginUser(
                 this.loginForm.get('username').value,
@@ -42,12 +43,12 @@ export class LoginComponent {
             )
             .subscribe({
                 next: () => {
-                    this.loading = false;
+                    this.loading.set(false);
                     this.eventBusService.emit('onLoginChange', {});
                     this.router.navigate(['/dashboard']);
                 },
                 error: (err) => {
-                    this.loading = false;
+                    this.loading.set(false);
                     const status = err?.networkError?.status ?? err?.status;
                     if (status === 401 || status === 403) {
                         this.toast.showError('Invalid username or password');

@@ -1,15 +1,16 @@
 .device-list {
     &__filters {
-        display: flex;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
         align-items: center;
         gap: 1rem;
         margin-bottom: 1rem;
-        flex-wrap: wrap;
+        > * { min-width: 0; }
     }
 
     &__search {
         width: 100%;
-        max-width: 400px;
+        max-width: none;
         margin-bottom: 0;
     }
 

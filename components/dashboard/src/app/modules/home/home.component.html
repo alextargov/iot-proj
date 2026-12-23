@@ -1,214 +1,533 @@
-<div class="home__header">
-    <div class="home__header-title">
-        <h2>{{ 'Overview' | t }}</h2>
-        @if (lastUpdated) {
-            <span class="home__last-updated" aria-live="polite">
-                {{ 'Last updated' | t }} {{ lastUpdated | localizedDate: 'HH:mm:ss' }}
-            </span>
-        }
+<header class="home__header">
+    <div>
+        <p class="home__eyebrow">{{ 'Operations overview' | t }}</p>
+        <h1>{{ 'Your connected workspace' | t }}</h1>
+        <p class="home__subtitle">
+            {{
+                'Monitor your fleet, resolve issues, and keep automations moving.'
+                    | t
+            }}
+        </p>
     </div>
     <div class="home__header-actions">
-        <button
-            mat-icon-button
-            (click)="refresh()"
-            [disabled]="isInitialLoading"
-            [matTooltip]="'Refresh' | t"
-            [attr.aria-label]="'Refresh statistics' | t"
+        <span class="home__workspace"
+            ><mat-icon>workspaces</mat-icon
+            >{{
+                workspaceContext.active?.isPersonal
+                    ? ('Personal workspace' | t)
+                    : workspaceContext.active?.name || ('Workspace' | t)
+            }}</span
         >
-            <mat-icon>refresh</mat-icon>
-        </button>
+        @if (canWrite) {
+            <a mat-flat-button routerLink="/devices/create"
+                ><mat-icon>add</mat-icon>{{ 'Add Device' | t }}</a
+            >
+        }
     </div>
-</div>
+</header>
 
-<div class="home__content">
-    @if (error && !overview) {
-        <div class="home__error">
-            <mat-icon>error_outline</mat-icon>
-            <span>{{ error | t }}</span>
-            <button mat-button color="primary" (click)="refresh()">{{ 'Retry' | t }}</button>
-        </div>
-    } @else {
-        <!-- Devices Card -->
-        <mat-card class="home__card home__card--devices">
-            <mat-card-header>
-                <mat-icon mat-card-avatar class="home__card-icon">devices</mat-icon>
-                <mat-card-title>{{ 'Devices' | t }}</mat-card-title>
-                <mat-card-subtitle>{{ 'IoT device management' | t }}</mat-card-subtitle>
-            </mat-card-header>
-            <mat-card-content>
-                @if (isInitialLoading) {
-                    <app-skeleton width="4rem" height="3rem" [count]="1"></app-skeleton>
-                    <app-skeleton width="100%" height="1.5rem" [count]="1"></app-skeleton>
-                } @else if (overview) {
-                    <button
-                        type="button"
-                        class="home__card-total home__card-total--link"
-                        (click)="navigateTo('/devices')"
-                        [matTooltip]="'View all devices' | t"
-                    >
-                        {{ overview.stats.devices.total }}
-                    </button>
-                    <div class="home__card-breakdown">
-                        <button
-                            type="button"
-                            class="home__card-stat home__card-stat--success"
-                            (click)="navigateTo('/devices', { status: 'active' })"
-                            [matTooltip]="'View active devices' | t"
-                        >
-                            <span class="home__card-stat-value">{{ overview.stats.devices.active }}</span>
-                            <span class="home__card-stat-label">{{ 'Active' | t }}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="home__card-stat home__card-stat--warning"
-                            (click)="navigateTo('/devices', { status: 'initial' })"
-                            [matTooltip]="'View devices awaiting setup' | t"
-                        >
-                            <span class="home__card-stat-value">{{ overview.stats.devices.initial }}</span>
-                            <span class="home__card-stat-label">{{ 'Initial' | t }}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="home__card-stat home__card-stat--error"
-                            (click)="navigateTo('/devices', { status: 'issues' })"
-                            [matTooltip]="'View devices with errors or unreachable' | t"
-                        >
-                            <span class="home__card-stat-value">{{ overview.stats.devices.error + overview.stats.devices.unreachable }}</span>
-                            <span class="home__card-stat-label">{{ 'Issues' | t }}</span>
-                        </button>
-                    </div>
-                }
-            </mat-card-content>
-            <mat-card-actions>
-                <button mat-button color="primary" (click)="navigateTo('/devices/create')">
-                    <mat-icon>add</mat-icon> {{ 'Add Device' | t }}
-                </button>
-                <button mat-button (click)="navigateTo('/devices')">{{ 'View All' | t }}</button>
-            </mat-card-actions>
-        </mat-card>
-
-        <!-- Widgets Card -->
-        <mat-card class="home__card home__card--widgets">
-            <mat-card-header>
-                <mat-icon mat-card-avatar class="home__card-icon">widgets</mat-icon>
-                <mat-card-title>{{ 'Widgets' | t }}</mat-card-title>
-                <mat-card-subtitle>{{ 'Automation workflows' | t }}</mat-card-subtitle>
-            </mat-card-header>
-            <mat-card-content>
-                @if (isInitialLoading) {
-                    <app-skeleton width="4rem" height="3rem" [count]="1"></app-skeleton>
-                    <app-skeleton width="100%" height="1.5rem" [count]="1"></app-skeleton>
-                } @else if (overview) {
-                    <button
-                        type="button"
-                        class="home__card-total home__card-total--link"
-                        (click)="navigateTo('/widgets')"
-                        [matTooltip]="'View all widgets' | t"
-                    >
-                        {{ overview.stats.widgets.total }}
-                    </button>
-                    <div class="home__card-breakdown">
-                        <button
-                            type="button"
-                            class="home__card-stat home__card-stat--success"
-                            (click)="navigateTo('/widgets', { status: 'active' })"
-                            [matTooltip]="'View active widgets' | t"
-                        >
-                            <span class="home__card-stat-value">{{ overview.stats.widgets.active }}</span>
-                            <span class="home__card-stat-label">{{ 'Active' | t }}</span>
-                        </button>
-                        <button
-                            type="button"
-                            class="home__card-stat home__card-stat--neutral"
-                            (click)="navigateTo('/widgets', { status: 'inactive' })"
-                            [matTooltip]="'View inactive widgets' | t"
-                        >
-                            <span class="home__card-stat-value">{{ overview.stats.widgets.inactive }}</span>
-                            <span class="home__card-stat-label">{{ 'Inactive' | t }}</span>
-                        </button>
-                    </div>
-                }
-            </mat-card-content>
-            <mat-card-actions>
-                <button mat-button color="primary" (click)="navigateTo('/widgets/create')">
-                    <mat-icon>add</mat-icon> {{ 'Add Widget' | t }}
-                </button>
-                <button mat-button (click)="navigateTo('/widgets')">{{ 'View All' | t }}</button>
-            </mat-card-actions>
-        </mat-card>
-
-        <!-- Recent Devices Card -->
-        <mat-card class="home__card home__card--recent">
-            <mat-card-header>
-                <mat-icon mat-card-avatar class="home__card-icon">history</mat-icon>
-                <mat-card-title>{{ 'Recent devices' | t }}</mat-card-title>
-                <mat-card-subtitle>{{ 'Recently updated' | t }}</mat-card-subtitle>
-            </mat-card-header>
-            <mat-card-content>
-                @if (isInitialLoading) {
-                    <app-skeleton width="100%" height="1.5rem" [count]="4"></app-skeleton>
-                } @else if (recentDevices.length) {
-                    <ul class="home__recent-list">
-                        @for (device of recentDevices; track trackByDeviceId($index, device)) {
-                            <li class="home__recent-item">
-                                <button
-                                    type="button"
-                                    class="home__recent-link"
-                                    (click)="navigateTo('/devices/' + device.id)"
-                                >
-                                    <span
-                                        class="status-badge status-badge--sm"
-                                        [ngClass]="statusConfig(device.status).cssClass"
-                                        [matTooltip]="statusConfig(device.status).tooltip | t"
-                                    >
-                                        <mat-icon class="status-badge__icon">{{ statusConfig(device.status).icon }}</mat-icon>
-                                    </span>
-                                    <span class="home__recent-name">{{ device.name }}</span>
-                                    <mat-icon class="home__recent-chevron">chevron_right</mat-icon>
-                                </button>
-                            </li>
-                        }
-                    </ul>
-                } @else {
-                    <p class="home__empty">{{ 'No devices yet.' | t }}</p>
-                }
-            </mat-card-content>
-        </mat-card>
-
-        <!-- Open Alerts Card -->
-        <mat-card class="home__card home__card--alerts">
-            <mat-card-header>
-                <mat-icon mat-card-avatar class="home__card-icon">notifications_active</mat-icon>
-                <mat-card-title>{{ 'Open alerts' | t }}</mat-card-title>
-                <mat-card-subtitle>{{ 'Unacknowledged events' | t }}</mat-card-subtitle>
-            </mat-card-header>
-            <mat-card-content>
-                @if (isInitialLoading) {
-                    <app-skeleton width="4rem" height="3rem" [count]="1"></app-skeleton>
-                } @else {
-                    <button
-                        type="button"
-                        class="home__card-total home__card-total--link"
-                        [class.home__card-total--alarm]="openAlerts > 0"
-                        (click)="navigateTo('/alerts')"
-                        [matTooltip]="'View alerts' | t"
-                    >
-                        {{ openAlerts }}
-                    </button>
-                    <p class="home__alerts-caption">
-                        @if (openAlerts > 0) {
-                            {{ 'event(s) need attention' | t }}
-                        } @else {
-                            {{ 'All clear' | t }}
-                        }
-                    </p>
-                }
-            </mat-card-content>
-            <mat-card-actions>
-                <button mat-button color="primary" (click)="navigateTo('/alerts')">
-                    <mat-icon>open_in_new</mat-icon> {{ 'View Alerts' | t }}
-                </button>
-            </mat-card-actions>
-        </mat-card>
+<div class="home__refresh-bar">
+    <span
+        class="home__refresh-state"
+        [class.home__refresh-state--stale]="refreshFailed"
+    >
+        <mat-icon>{{ refreshFailed ? 'sync_problem' : 'update' }}</mat-icon>
+        {{
+            (isRefreshing
+                ? 'Refreshing…'
+                : refreshFailed
+                  ? 'Refresh failed'
+                  : 'Auto-refresh every 30 seconds'
+            ) | t
+        }}
+    </span>
+    @if (lastUpdated) {
+        <span
+            >{{ 'Last updated' | t }}
+            {{ lastUpdated | localizedDate: 'HH:mm:ss' }}</span
+        >
     }
+    <button
+        mat-icon-button
+        (click)="refresh()"
+        [disabled]="isRefreshing"
+        [matTooltip]="'Refresh statistics' | t"
+        [attr.aria-label]="'Refresh statistics' | t"
+    >
+        <mat-icon>refresh</mat-icon>
+    </button>
 </div>
+
+@if (error && !overview) {
+    <app-error-state
+        [message]="error"
+        [retry]="retryOverview"
+    ></app-error-state>
+} @else {
+    @if (refreshFailed) {
+        <div class="home__notice" role="status">
+            <mat-icon>info_outline</mat-icon
+            >{{
+                'Showing the last available overview. Refresh to try again.' | t
+            }}
+        </div>
+    }
+
+    <section
+        class="home__metrics"
+        [attr.aria-label]="'Workspace statistics' | t"
+        [attr.aria-busy]="isInitialLoading"
+    >
+        <a class="metric" routerLink="/devices">
+            <span class="metric__heading"
+                ><span>{{ 'Total devices' | t }}</span
+                ><mat-icon>memory</mat-icon></span
+            >
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="5rem"
+                    height="2.5rem"
+                    [count]="1"
+                ></app-skeleton>
+            } @else {
+                <strong class="metric__value">{{
+                    overview?.stats?.devices?.total
+                }}</strong>
+            }
+            <span class="metric__footer"
+                >{{ 'Explore your device fleet' | t
+                }}<mat-icon>arrow_forward</mat-icon></span
+            >
+        </a>
+        <a
+            class="metric metric--success"
+            routerLink="/devices"
+            [queryParams]="{ status: 'active' }"
+        >
+            <span class="metric__heading"
+                ><span>{{ 'Active devices' | t }}</span
+                ><mat-icon>sensors</mat-icon></span
+            >
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="5rem"
+                    height="2.5rem"
+                    [count]="1"
+                ></app-skeleton>
+            } @else {
+                <strong class="metric__value">{{
+                    overview?.stats?.devices?.active
+                }}</strong>
+            }
+            <span class="metric__footer"
+                >{{ 'Online and operational' | t
+                }}<mat-icon>arrow_forward</mat-icon></span
+            >
+        </a>
+        <a class="metric" routerLink="/widgets">
+            <span class="metric__heading"
+                ><span>{{ 'Automation widgets' | t }}</span
+                ><mat-icon>account_tree</mat-icon></span
+            >
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="5rem"
+                    height="2.5rem"
+                    [count]="1"
+                ></app-skeleton>
+            } @else {
+                <strong class="metric__value">{{
+                    overview?.stats?.widgets?.total
+                }}</strong>
+            }
+            <span class="metric__footer"
+                >{{ 'Build and manage workflows' | t
+                }}<mat-icon>arrow_forward</mat-icon></span
+            >
+        </a>
+        <a
+            class="metric"
+            [class.metric--danger]="(overview?.openAlerts ?? 0) > 0"
+            routerLink="/alerts"
+        >
+            <span class="metric__heading"
+                ><span>{{ 'Open alerts' | t }}</span
+                ><mat-icon>notifications_active</mat-icon></span
+            >
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="5rem"
+                    height="2.5rem"
+                    [count]="1"
+                ></app-skeleton>
+            } @else {
+                <strong class="metric__value"
+                    >{{ overview?.openAlerts ?? '—'
+                    }}{{ overview?.hasMoreAlertEvents ? '+' : '' }}</strong
+                >
+            }
+            <span class="metric__footer"
+                >{{
+                        (overview && overview.openAlerts === null
+                        ? 'Alert data unavailable'
+                        : overview?.hasMoreAlertEvents
+                          ? 'Count from 100 recent events'
+                          : 'Unacknowledged events'
+                    ) | t
+                }}<mat-icon>arrow_forward</mat-icon></span
+            >
+        </a>
+    </section>
+
+    @if (overview && overview.stats.devices.total === 0) {
+        <section class="home__welcome">
+            <span class="home__welcome-icon"
+                ><mat-icon>add_link</mat-icon></span
+            >
+            <div>
+                <h2>{{ 'Start with your first device' | t }}</h2>
+                <p>
+                    {{
+                        (canWrite
+                            ? 'Connect a device, explore its metrics, then build your first automation.'
+                            : 'Your workspace is ready. Ask an operator to connect the first device.'
+                        ) | t
+                    }}
+                </p>
+            </div>
+            @if (canWrite) {
+                <a mat-stroked-button routerLink="/devices/create"
+                    >{{ 'Connect a device' | t
+                    }}<mat-icon>arrow_forward</mat-icon></a
+                >
+            }
+        </section>
+    }
+
+    <div class="home__panels">
+        <section class="panel" aria-labelledby="fleet-heading">
+            <header class="panel__header">
+                <div>
+                    <h2 id="fleet-heading">{{ 'Fleet health' | t }}</h2>
+                    <p>
+                        {{ 'Current device status across this workspace' | t }}
+                    </p>
+                </div>
+                <a mat-button routerLink="/devices">{{ 'View All' | t }}</a>
+            </header>
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="100%"
+                    height="3rem"
+                    [count]="3"
+                ></app-skeleton>
+            } @else if (overview) {
+                <div class="home__health-summary">
+                    <strong>{{
+                        overview.stats.devices.total
+                            ? activeDevicePercent + '%'
+                            : '—'
+                    }}</strong
+                    ><span>{{ 'of devices active' | t }}</span
+                    ><mat-icon>sensors</mat-icon>
+                </div>
+                <div class="home__health-bar" aria-hidden="true">
+                    <span
+                        class="tone--success"
+                        [style.width.%]="
+                            deviceShare(overview.stats.devices.active)
+                        "
+                    ></span>
+                    <span
+                        class="tone--accent"
+                        [style.width.%]="
+                            deviceShare(overview.stats.devices.initial)
+                        "
+                    ></span>
+                    <span
+                        class="tone--danger"
+                        [style.width.%]="
+                            deviceShare(overview.stats.devices.error)
+                        "
+                    ></span>
+                    <span
+                        class="tone--warning"
+                        [style.width.%]="
+                            deviceShare(overview.stats.devices.unreachable)
+                        "
+                    ></span>
+                </div>
+                <div class="home__legend">
+                    <a
+                        routerLink="/devices"
+                        [queryParams]="{ status: 'active' }"
+                        ><i class="tone--success"></i
+                        ><span>{{ 'Active' | t }}</span
+                        ><strong>{{ overview.stats.devices.active }}</strong></a
+                    >
+                    <a
+                        routerLink="/devices"
+                        [queryParams]="{ status: 'initial' }"
+                        ><i class="tone--accent"></i
+                        ><span>{{ 'Awaiting setup' | t }}</span
+                        ><strong>{{
+                            overview.stats.devices.initial
+                        }}</strong></a
+                    >
+                    <a
+                        routerLink="/devices"
+                        [queryParams]="{ status: 'issues' }"
+                        ><i class="tone--danger"></i
+                        ><span>{{ 'Error' | t }}</span
+                        ><strong>{{ overview.stats.devices.error }}</strong></a
+                    >
+                    <a
+                        routerLink="/devices"
+                        [queryParams]="{ status: 'issues' }"
+                        ><i class="tone--warning"></i
+                        ><span>{{ 'Unreachable' | t }}</span
+                        ><strong>{{
+                            overview.stats.devices.unreachable
+                        }}</strong></a
+                    >
+                </div>
+            }
+        </section>
+
+        <section class="panel" aria-labelledby="attention-heading">
+            <header class="panel__header">
+                <div>
+                    <h2 id="attention-heading">
+                        {{ 'Needs attention' | t }}
+                        @if (issueCount) {
+                            <span class="home__count">{{ issueCount }}</span>
+                        }
+                    </h2>
+                    <p>{{ 'Errors and unreachable devices' | t }}</p>
+                </div>
+                @if (issueCount) {
+                    <a
+                        mat-button
+                        routerLink="/devices"
+                        [queryParams]="{ status: 'issues' }"
+                        >{{ 'View All' | t }}</a
+                    >
+                }
+            </header>
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="100%"
+                    height="2.5rem"
+                    [count]="3"
+                ></app-skeleton>
+            } @else if (attentionDevices.length) {
+                <ul class="home__list">
+                    @for (device of attentionDevices; track device.id) {
+                        <li>
+                            <a
+                                class="resource"
+                                [routerLink]="['/devices', device.id]"
+                            >
+                                <span
+                                    class="resource__icon resource__icon--warning"
+                                    ><mat-icon>{{
+                                        statusConfig(device.status).icon
+                                    }}</mat-icon></span
+                                >
+                                <span class="resource__body"
+                                    ><strong>{{ device.name }}</strong
+                                    ><small>{{
+                                        statusConfig(device.status).tooltip | t
+                                    }}</small></span
+                                ><mat-icon class="resource__arrow"
+                                    >chevron_right</mat-icon
+                                >
+                            </a>
+                        </li>
+                    }
+                </ul>
+            } @else {
+                <div class="home__empty">
+                    <mat-icon>{{
+                        overview?.stats?.devices?.total
+                            ? 'task_alt'
+                            : 'sensors_off'
+                    }}</mat-icon>
+                    <h3>
+                        {{
+                            (overview?.stats?.devices?.total
+                                ? 'No device issues reported'
+                                : 'No devices to monitor yet'
+                            ) | t
+                        }}
+                    </h3>
+                    <p>
+                        {{
+                            'Device errors and connectivity issues will appear here.'
+                                | t
+                        }}
+                    </p>
+                </div>
+            }
+        </section>
+
+        <section class="panel" aria-labelledby="recent-heading">
+            <header class="panel__header">
+                <div>
+                    <h2 id="recent-heading">{{ 'Recent devices' | t }}</h2>
+                    <p>{{ 'Recently updated' | t }}</p>
+                </div>
+                <a mat-button routerLink="/devices">{{ 'View All' | t }}</a>
+            </header>
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="100%"
+                    height="2.5rem"
+                    [count]="3"
+                ></app-skeleton>
+            } @else if (recentDevices.length) {
+                <ul class="home__list">
+                    @for (device of recentDevices; track device.id) {
+                        <li>
+                            <a
+                                class="resource"
+                                [routerLink]="['/devices', device.id]"
+                            >
+                                <span class="resource__icon"
+                                    ><mat-icon>memory</mat-icon></span
+                                >
+                                <span class="resource__body"
+                                    ><strong>{{ device.name }}</strong
+                                    ><small>{{
+                                        device.description || ('IoT device' | t)
+                                    }}</small></span
+                                >
+                                <span
+                                    class="home__status"
+                                    [class.home__status--active]="
+                                        device.status === 'ACTIVE'
+                                    "
+                                    ><mat-icon>{{
+                                        statusConfig(device.status).icon
+                                    }}</mat-icon
+                                    >{{
+                                        statusConfig(device.status).label | t
+                                    }}</span
+                                >
+                            </a>
+                        </li>
+                    }
+                </ul>
+            } @else {
+                <div class="home__empty">
+                    <mat-icon>memory</mat-icon>
+                    <h3>{{ 'No devices yet.' | t }}</h3>
+                    <p>{{ 'Connected devices will appear here.' | t }}</p>
+                </div>
+            }
+        </section>
+
+        <section class="panel" aria-labelledby="automation-heading">
+            <header class="panel__header">
+                <div>
+                    <h2 id="automation-heading">
+                        {{ 'Automation workspace' | t }}
+                    </h2>
+                    <p>{{ 'Recently updated widgets' | t }}</p>
+                </div>
+                <a mat-button routerLink="/widgets">{{ 'View All' | t }}</a>
+            </header>
+            @if (isInitialLoading) {
+                <app-skeleton
+                    width="100%"
+                    height="2.5rem"
+                    [count]="3"
+                ></app-skeleton>
+            } @else if (recentWidgets.length) {
+                <ul class="home__list">
+                    @for (widget of recentWidgets; track widget.id) {
+                        <li>
+                            <a
+                                class="resource"
+                                [routerLink]="['/widgets', widget.id]"
+                            >
+                                <span class="resource__icon"
+                                    ><mat-icon>account_tree</mat-icon></span
+                                >
+                                <span class="resource__body"
+                                    ><strong>{{ widget.name }}</strong
+                                    ><small>{{
+                                        (widget.schedule
+                                            ? 'Scheduled automation'
+                                            : 'Not scheduled'
+                                        ) | t
+                                    }}</small></span
+                                >
+                                <span
+                                    class="home__status"
+                                    [class.home__status--active]="
+                                        widget.status === widgetStatus.Active
+                                    "
+                                    >{{
+                                        (widget.status === widgetStatus.Active
+                                            ? 'Active'
+                                            : 'Inactive'
+                                        ) | t
+                                    }}</span
+                                >
+                            </a>
+                        </li>
+                    }
+                </ul>
+            } @else {
+                <div class="home__empty">
+                    <mat-icon>account_tree</mat-icon>
+                    <h3>{{ 'Put your devices to work' | t }}</h3>
+                    <p>
+                        {{
+                            'Use visual blocks or code to automate your devices.'
+                                | t
+                        }}
+                    </p>
+                </div>
+            }
+            @if (canWrite && !isInitialLoading) {
+                <a mat-button routerLink="/widgets/create"
+                    ><mat-icon>add</mat-icon>{{ 'Create automation' | t }}</a
+                >
+            }
+        </section>
+    </div>
+
+    <section class="home__toolbox" aria-labelledby="tools-heading">
+        <div>
+            <h2 id="tools-heading">
+                {{ 'Build your connected workspace' | t }}
+            </h2>
+            <p>{{ 'Tools for the next step' | t }}</p>
+        </div>
+        <a routerLink="/device-tools/discovery"
+            ><mat-icon>radar</mat-icon
+            ><span
+                >{{ 'Discover devices' | t
+                }}<small>{{
+                    'Review local-network candidates' | t
+                }}</small></span
+            ><mat-icon>chevron_right</mat-icon></a
+        >
+        <a routerLink="/device-tools/groups"
+            ><mat-icon>folder_open</mat-icon
+            ><span
+                >{{ 'Organize your fleet' | t
+                }}<small>{{ 'Manage device groups' | t }}</small></span
+            ><mat-icon>chevron_right</mat-icon></a
+        >
+        <a routerLink="/device-tools/simulators"
+            ><mat-icon>science</mat-icon
+            ><span
+                >{{ 'Explore simulators' | t
+                }}<small>{{ 'Test with simulated telemetry' | t }}</small></span
+            ><mat-icon>chevron_right</mat-icon></a
+        >
+    </section>
+}

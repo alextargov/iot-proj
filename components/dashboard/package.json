@@ -8,10 +8,11 @@
         "build": "ng build",
         "watch": "ng build --watch --configuration development",
         "test": "ng test",
+        "test:proxy": "node --test src/proxy.conf.spec.cjs",
         "lint": "ng lint",
         "lint-check": "npx eslint . --ext .ts",
         "generate-types": "graphql-codegen --config codegen.ts",
-        "start:proxy": "ng serve --proxy-config src/proxy.conf.json",
+        "start:proxy": "ng serve --proxy-config src/proxy.conf.cjs",
         "format": "prettier --write ."
     },
     "private": true,

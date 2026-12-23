@@ -1,7 +1,9 @@
 package charttest
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"os"
 	"os/exec"
@@ -313,6 +315,69 @@ func TestHelmDefaultAndProductionDeploymentContracts(t *testing.T) {
 			}
 			checkWidgetEnv(t, r.deployments["controller"].Spec.Template.Spec.Containers[0], registry)
 			checkRoutes(t, r)
+		})
+	}
+}
+
+func TestLocalOverridesDoNotChangeChartDefaultsOrContainPrivateKeys(t *testing.T) {
+	path := filepath.Join(chartPath(t, "components"), "..", "..", "scripts", "resources", "overrides-local.yaml")
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var values map[string]any
+	if err := yaml.Unmarshal(contents, &values); err != nil {
+		t.Fatal("local overrides must be valid YAML")
+	}
+	var check func(any)
+	check = func(value any) {
+		switch value := value.(type) {
+		case map[string]any:
+			for _, child := range value {
+				check(child)
+			}
+		case []any:
+			for _, child := range value {
+				check(child)
+			}
+		case string:
+			decoded, _ := base64.StdEncoding.DecodeString(value)
+			if strings.Contains(value, "PRIVATE KEY") || bytes.Contains(decoded, []byte("PRIVATE KEY")) {
+				t.Fatal("local overrides must not contain inline private keys, including base64-encoded PEM")
+			}
+		}
+	}
+	check(values)
+	for _, key := range []string{"connector", "gateway", "operations-controller", "system-broker"} {
+		if _, exists := values[key]; exists {
+			t.Fatalf("local overrides retain unused Kyma setting %s", key)
+		}
+	}
+	if global, ok := values["global"].(map[string]any); ok {
+		for _, key := range []string{"kubernetes", "isForTesting", "auditlog", "adminPassword", "domainName", "http", "ingress", "isLocalEnv"} {
+			if _, exists := global[key]; exists {
+				t.Fatalf("local overrides retain unused global setting %s", key)
+			}
+		}
+		if istio, ok := global["istio"].(map[string]any); ok {
+			if _, exists := istio["discoveryMtlsGateway"]; exists {
+				t.Fatal("local overrides retain the obsolete discovery CA configuration")
+			}
+		}
+	}
+	for _, chart := range []string{"components", "database"} {
+		t.Run(chart, func(t *testing.T) {
+			defaults, err := helmRender(t, chart, false)
+			if err != nil {
+				t.Fatal(err)
+			}
+			local, err := helmRender(t, chart, false, string(contents))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(defaults, local) {
+				t.Fatal("cleaned local overrides unexpectedly change chart defaults")
+			}
 		})
 	}
 }

@@ -29,12 +29,19 @@
     --app-success: #2e7d32;
     --app-warn: #f9a825;
     --app-danger: #c62828;
+    --app-accent-soft: #edf5ff;
+    --app-accent-border: #c6ddf5;
+    --app-success-soft: #edf7ef;
+    --app-danger-soft: #fceeed;
+    --app-warning-soft: #fff6e5;
+    --app-warning-text: #8a5700;
 
     // Scrollbar
     --app-scrollbar-thumb: rgba(0, 0, 0, 0.2);
     --app-scrollbar-thumb-hover: rgba(0, 0, 0, 0.3);
 
     // Shape
+    --app-page-gutter: clamp(16px, 2.5vw, 32px);
     --app-radius: 10px;
     --app-radius-sm: 6px;
 
@@ -57,6 +64,15 @@
 
     --app-sidebar-bg: #0a1b30;
     --app-sidebar-text: #ffffff;
+
+    --app-success: #81c995;
+    --app-danger: #ffb4ab;
+    --app-accent-soft: #213449;
+    --app-accent-border: #375674;
+    --app-success-soft: #223b2c;
+    --app-danger-soft: #442b2d;
+    --app-warning-soft: #3b3223;
+    --app-warning-text: #f6ce83;
 
     --app-scrollbar-thumb: rgba(255, 255, 255, 0.25);
     --app-scrollbar-thumb-hover: rgba(255, 255, 255, 0.4);

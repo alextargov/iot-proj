@@ -1,4 +1,4 @@
-import { BreakpointObserver, Breakpoints } from '@angular/cdk/layout';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { Component, HostListener, Inject } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Title } from '@angular/platform-browser';
@@ -48,6 +48,7 @@ export class AppComponent {
     public sidebarOpen = false;
     /** When the dashboard is in kiosk mode, hide the global chrome. */
     public isKiosk = false;
+    public navigationTitle = 'Overview';
 
     constructor(
         private authService: AuthService,
@@ -124,6 +125,7 @@ export class AppComponent {
         const path = this.router.url.split('?')[0].split('/').filter(Boolean);
         const titles: Record<string, string> = { home: 'Home', dashboard: 'Dashboards', devices: 'Devices', widgets: 'Widgets', datamodel: 'Data model', profile: 'Profile', alerts: 'Alerts', rules: 'Rules', integrations: 'Integrations', admin: 'Administration', login: 'Login', groups: 'Device groups', simulators: 'Device simulators', discovery: 'Discovery candidates' };
         const source = titles[path[0] === 'device-tools' ? path[1] : path[0]] ?? 'IoT Platform';
+        this.navigationTitle = source === 'Home' ? 'Overview' : source;
         this.pageTitle.setTitle(`${this.i18n.translate(source)} · IoT Platform`);
         if (focus) requestAnimationFrame(() => {
             const target = this.document.querySelector<HTMLElement>('#main-content h1') ?? this.document.querySelector<HTMLElement>('#main-content');
@@ -373,7 +375,7 @@ export class AppComponent {
 
     ngAfterViewInit(): void {
         this.observer
-            .observe([Breakpoints.Handset, '(max-width: 800px)'])
+            .observe('(max-width: 1024px)')
             .pipe(
                 delay(1),
                 map((result) => result.matches),

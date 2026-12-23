@@ -1,0 +1,189 @@
+// Lists keep one data source, paginator and set of actions at every size.
+.resource-list {
+    container: resource-list / inline-size;
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    padding: var(--app-page-gutter);
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.responsive-table {
+    .mat-mdc-cell {
+        overflow-wrap: anywhere;
+    }
+    .mat-column-actions > div {
+        flex-wrap: nowrap;
+    }
+    .mat-column-name button {
+        max-width: 100%;
+        height: auto;
+        min-height: 44px;
+        white-space: normal;
+        text-align: left;
+    }
+}
+
+@container resource-list (max-width: 760px) {
+    .resource-list .device-list__filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+    }
+    .resource-list .device-list__search {
+        grid-column: 1 / -1;
+    }
+    .responsive-table {
+        display: block;
+        background: transparent;
+        thead,
+        tbody {
+            display: block;
+        }
+        .mat-mdc-header-row {
+            display: flex;
+            flex-wrap: wrap;
+            height: auto;
+            margin-bottom: 12px;
+            gap: 8px;
+        }
+        .mat-mdc-header-row .mat-mdc-header-cell {
+            display: flex;
+            align-items: center;
+            width: auto;
+            min-height: 44px;
+            padding: 0 12px;
+            border: 1px solid var(--app-border);
+            border-radius: var(--app-radius-sm);
+            background: var(--app-surface);
+            &:not([mat-sort-header]) {
+                display: none;
+            }
+        }
+        .mat-mdc-row {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            height: auto;
+            margin-bottom: 12px;
+            padding: 12px;
+            border: 1px solid var(--app-border);
+            border-radius: var(--app-radius);
+            background: var(--app-surface);
+        }
+        .mat-mdc-cell {
+            display: block;
+            min-width: 0;
+            padding: 8px;
+            border: 0;
+            white-space: normal;
+            &::before {
+                content: attr(data-label);
+                display: block;
+                font-size: 11px;
+                font-weight: 500;
+                color: var(--app-text-muted);
+                margin-bottom: 6px;
+            }
+        }
+        .mat-column-name,
+        .mat-column-description,
+        .mat-column-tags,
+        .mat-column-actions {
+            grid-column: 1 / -1;
+        }
+        .mat-column-name {
+            padding: 0;
+        }
+        .mat-column-name::before,
+        .mat-column-actions::before {
+            display: none;
+        }
+        .mat-column-name button {
+            font-size: 16px;
+            justify-content: flex-start;
+        }
+        .mat-column-actions {
+            margin-top: 8px;
+            border-top: 1px solid var(--app-border);
+        }
+    }
+}
+
+// Keep inactive steps collapsed and give the active panel its own scroll region.
+// Separate scroll positions prevent a long form from scrolling the next step away.
+.responsive-stepper.mat-stepper-horizontal {
+    display: flex;
+    flex-direction: column;
+    .mat-horizontal-stepper-wrapper {
+        flex: 1;
+        min-height: 0;
+    }
+    .mat-horizontal-stepper-header-wrapper {
+        flex-shrink: 0;
+    }
+    .mat-horizontal-stepper-header-container {
+        flex: 0 0 auto;
+        overflow-x: auto;
+    }
+    .mat-step-header {
+        flex-shrink: 0;
+    }
+    .mat-horizontal-content-container {
+        flex: 1;
+        min-height: 0;
+        padding: 0 var(--app-page-gutter);
+        overflow: hidden;
+        // Override Material's current-panel overflow without changing its
+        // height: 0 and visibility rules for previous/next panels.
+        .mat-horizontal-stepper-content.mat-horizontal-stepper-content-current {
+            height: 100%;
+            overflow: auto;
+            overscroll-behavior: contain;
+        }
+    }
+}
+
+@media (max-width: 600px) {
+    .responsive-stepper .mat-horizontal-stepper-header {
+        padding: 0 12px;
+    }
+    .responsive-stepper .mat-stepper-horizontal-line {
+        min-width: 16px;
+        flex: 0 0 16px;
+        margin: 0;
+    }
+    // Prevent iOS focus zoom while retaining native pinch-to-zoom.
+    input,
+    textarea,
+    select {
+        font-size: 16px;
+    }
+    .mat-mdc-dialog-actions {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .mat-mdc-paginator-container {
+        justify-content: center;
+        gap: 8px;
+        padding: 8px 0;
+    }
+    .mat-mdc-paginator-range-label {
+        margin: 0 8px;
+    }
+}
+
+@media (pointer: coarse) {
+    a,
+    button {
+        touch-action: manipulation;
+    }
+    .mat-mdc-button-base {
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body {
+        transition: none;
+    }
+}

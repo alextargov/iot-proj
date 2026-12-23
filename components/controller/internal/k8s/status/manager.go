@@ -7,6 +7,7 @@ import (
 	appsv1 "k8s.io/api/apps/v1"
 	v1 "k8s.io/api/core/v1"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"strconv"
 	"time"
 
 	kubeerrors "k8s.io/apimachinery/pkg/api/errors"
@@ -89,6 +90,11 @@ func (m *manager) BuildImage(ctx context.Context, application *v1alpha1.Applicat
 		return err
 	}
 
+	// Code Obtained may have been persisted by a pre-upgrade controller with a
+	// different source name. Ensure the generation-specific mount exists too.
+	if err := m.function.DeployCodeConfigmapWithOwner(ctx, application, application.Spec.SourceCode); err != nil {
+		return err
+	}
 	if err := m.function.DeployImageBuilderWithOwner(ctx, application); err != nil {
 		log.Error(err, "while deploying image builder")
 		return err
@@ -154,6 +160,11 @@ func (m *manager) CheckBuildReady(ctx context.Context, application *v1alpha1.App
 		if !kubeerrors.IsNotFound(err) {
 			return nil, err
 		}
+		// Recover an evicted builder or an in-progress run created by an older
+		// controller whose artifacts did not include the spec generation.
+		if err := m.ObtainCode(ctx, application); err != nil {
+			return nil, err
+		}
 		return &RequeueResult{Requeue: true, RequeueAfter: m.reconnectInterval}, nil
 	}
 
@@ -197,6 +208,19 @@ func (m *manager) CheckBuildReady(ctx context.Context, application *v1alpha1.App
 func (m *manager) Deploy(ctx context.Context, application *v1alpha1.Application) error {
 	if err := application.Validate(); err != nil {
 		return err
+	}
+
+	// Build Ready can survive a controller upgrade. A completed builder for the
+	// old naming scheme does not imply that this generation's image was pushed.
+	builder, err := m.podMgr.Get(ctx, v1alpha1.BuilderName(application), application.Namespace)
+	if kubeerrors.IsNotFound(err) {
+		return m.ObtainCode(ctx, application)
+	}
+	if err != nil {
+		return err
+	}
+	if builder.Status.Phase != v1.PodSucceeded {
+		return m.BuildImage(ctx, application)
 	}
 
 	// Keep the builder pod for bounded log retrieval; the builder prunes old runs.
@@ -261,13 +285,23 @@ func (m *manager) CheckDeployReady(ctx context.Context, application *v1alpha1.Ap
 	if deployment.Spec.Template.Labels[v1alpha1.RunLabel] != v1alpha1.ExecutionKey(application) || deployment.Status.ObservedGeneration < deployment.Generation {
 		return &RequeueResult{Requeue: true, RequeueAfter: m.reconnectInterval}, nil
 	}
+	generation := deployment.Spec.Template.Labels[v1alpha1.GenerationLabel]
+	// Missing generation labels belong to pre-upgrade workloads. They remain
+	// monitorable until a spec update rolls them onto generation-specific images.
+	if generation != "" && generation != strconv.FormatInt(application.Generation, 10) {
+		return &RequeueResult{Requeue: true, RequeueAfter: m.reconnectInterval}, nil
+	}
 
 	for _, condition := range deployment.Status.Conditions {
 		if condition.Type == appsv1.DeploymentProgressing && condition.Status == v1.ConditionFalse && condition.Reason == "ProgressDeadlineExceeded" {
 			return &RequeueResult{}, m.DeploymentError(ctx, application, "Deployment progress deadline exceeded")
 		}
 	}
-	pods, err := m.podMgr.List(ctx, application.Namespace, v1alpha1.RunLabel+"="+v1alpha1.ExecutionKey(application)+","+v1alpha1.WidgetLabel+"="+application.Spec.WidgetID+","+v1alpha1.ComponentLabel+"=workload")
+	selector := v1alpha1.RunLabel + "=" + v1alpha1.ExecutionKey(application) + "," + v1alpha1.WidgetLabel + "=" + application.Spec.WidgetID + "," + v1alpha1.ComponentLabel + "=workload"
+	if generation != "" {
+		selector += "," + v1alpha1.GenerationLabel + "=" + generation
+	}
+	pods, err := m.podMgr.List(ctx, application.Namespace, selector)
 	if err != nil {
 		return nil, err
 	}

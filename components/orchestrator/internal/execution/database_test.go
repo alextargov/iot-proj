@@ -393,6 +393,56 @@ func TestDatabaseTriggerLockTimeoutDoesNotFailWorkerSubmission(t *testing.T) {
 	f.assertReadyWithOneWrite(t, run.ID)
 }
 
+func TestDatabaseSlowSubmissionDoesNotBlockAnotherWidget(t *testing.T) {
+	for _, otherTenant := range []string{testTenant, "33333333-3333-4333-8333-333333333333"} {
+		t.Run(otherTenant, func(t *testing.T) {
+			f := newExecutionDatabaseFixture(t)
+			const otherWidget = "44444444-4444-4444-8444-444444444444"
+			_, err := f.db.Exec(`INSERT INTO users(id) VALUES ($1) ON CONFLICT DO NOTHING`, otherTenant)
+			require.NoError(t, err)
+			_, err = f.db.Exec(`INSERT INTO widgets(id, tenant_id) VALUES ($1, $2)`, otherWidget, otherTenant)
+			require.NoError(t, err)
+			atCluster, release := make(chan struct{}), make(chan struct{})
+			var releaseOnce sync.Once
+			t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
+			f.client.beforeGet = func(ctx context.Context) error {
+				if ctx.Value(databaseOperationKey{}) == "slow" {
+					close(atCluster)
+					if err := waitForExecutionRelease(ctx, release); err != nil {
+						return err
+					}
+					return errors.New("synthetic Kubernetes outage")
+				}
+				return nil
+			}
+			slowDone := make(chan error, 1)
+			go func() {
+				_, err := f.service.Trigger(context.WithValue(f.ctx, databaseOperationKey{}, "slow"), testWidget, "UPDATE", &k8s.Application{SourceCode: "slow source"})
+				slowDone <- err
+			}()
+			awaitExecutionResult(t, atCluster)
+			// The first trigger is still inside Kubernetes, holding its own widget
+			// row lock. Another widget must enqueue and submit independently.
+			ctx, cancel := context.WithTimeout(tenant.SaveToContext(context.Background(), otherTenant), 5*time.Second)
+			defer cancel()
+			widget, err := f.service.Trigger(ctx, otherWidget, "UPDATE", &k8s.Application{SourceCode: "other source"})
+			releaseOnce.Do(func() { close(release) })
+			require.ErrorContains(t, awaitExecutionResult(t, slowDone), "was queued")
+			require.NoError(t, err)
+			require.NotNil(t, widget.LastExecutedAt)
+			var runs []Run
+			require.NoError(t, f.db.Select(&runs, `SELECT * FROM widget_executions ORDER BY widget_id`))
+			require.Len(t, runs, 2)
+			require.Equal(t, testWidget, runs[0].WidgetID)
+			require.Nil(t, runs[0].SubmittedAt)
+			require.Equal(t, "slow source", runs[0].SourceCode)
+			require.Equal(t, otherWidget, runs[1].WidgetID)
+			require.Equal(t, otherTenant, runs[1].TenantID)
+			require.NotNil(t, runs[1].SubmittedAt)
+		})
+	}
+}
+
 func TestDatabaseAmbiguousAcceptedWriteRecoversSameRun(t *testing.T) {
 	for _, failure := range []string{"response", "commit"} {
 		t.Run(failure, func(t *testing.T) {

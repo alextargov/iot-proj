@@ -1,3 +1,5 @@
+:host { overflow: auto; }
+
 .device-detail {
     padding: 0;
 
@@ -49,7 +51,7 @@
 
     &__info-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr));
         gap: 1rem;
     }
 
@@ -72,6 +74,7 @@
     }
 
     &__info-value {
+        overflow-wrap: anywhere;
         font-size: 1rem;
         color: rgba(0, 0, 0, 0.87);
     }

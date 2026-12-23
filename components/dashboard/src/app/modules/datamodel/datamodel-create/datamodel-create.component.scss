@@ -2,7 +2,7 @@
     height: 100%;
     display: flex;
     flex-direction: column;
-    overflow: scroll;
+    overflow: auto;
 
     ::ng-deep .mat-horizontal-stepper-wrapper {
         height: 100%;
@@ -11,7 +11,8 @@
 
 .datamodel-create {
     &__content {
-        height: 100%;
+        flex: 1;
+        padding: var(--app-page-gutter);
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -26,8 +27,9 @@
     }
 
     &__items {
-        display: flex;
-        justify-content: space-between;
+        display: grid;
+        grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr);
+        gap: 24px;
 
         &-left,
         &-right {
@@ -35,21 +37,22 @@
             flex-direction: column;
         }
 
-        &-left {
-            width: 25%;
-        }
-
-        &-right {
-            width: 70%;
-        }
+        &-left, &-right { min-width: 0; }
+        ngx-monaco-editor { display: block; max-width: 100%; overflow: hidden; }
     }
 
     &__footer {
         display: flex;
+        flex-wrap: wrap;
+        padding: 16px 0;
         justify-content: end;
 
         &-save {
             margin-left: 1rem;
         }
     }
+}
+
+@media (max-width: 768px) {
+    .datamodel-create__items { grid-template-columns: minmax(0, 1fr); }
 }

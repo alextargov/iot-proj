@@ -5,15 +5,21 @@ import {
     OnDestroy,
     OnInit,
 } from '@angular/core';
-import { Router } from '@angular/router';
-import { Subject, Subscription, fromEvent, merge, timer } from 'rxjs';
-import { filter, takeUntil } from 'rxjs/operators';
+import { Subject, fromEvent, merge, timer } from 'rxjs';
+import { filter, finalize, takeUntil } from 'rxjs/operators';
 import {
     DashboardOverview,
     DashboardService,
 } from '../../shared/services/dashboard/dashboard.service';
 import { DeviceService } from '../../shared/services/device/device.service';
-import { DeviceInfoFragment } from '../../shared/graphql/generated';
+import {
+    DeviceInfoFragment,
+    DeviceStatus,
+    WidgetInfoFragment,
+    WidgetStatus,
+} from '../../shared/graphql/generated';
+import { AuthService } from '../../shared/services/auth/auth.service';
+import { WorkspaceContextService } from '../../shared/services/workspace/workspace-context.service';
 import {
     getDeviceStatusConfig,
     StatusConfig,
@@ -37,15 +43,19 @@ export class HomeComponent implements OnInit, OnDestroy {
     public isInitialLoading = true;
     public error: string | null = null;
     public lastUpdated: Date | null = null;
+    public isRefreshing = false;
+    public refreshFailed = false;
+    public readonly widgetStatus = WidgetStatus;
+    public readonly retryOverview = () => this.refresh();
 
     private readonly destroy$ = new Subject<void>();
-    private pollSub?: Subscription;
 
     constructor(
         private readonly dashboardService: DashboardService,
         private readonly deviceService: DeviceService,
-        private readonly router: Router,
-        private readonly cdr: ChangeDetectorRef
+        private readonly cdr: ChangeDetectorRef,
+        private readonly authService: AuthService,
+        public readonly workspaceContext: WorkspaceContextService
     ) {}
 
     public ngOnInit(): void {
@@ -71,8 +81,50 @@ export class HomeComponent implements OnInit, OnDestroy {
             .slice(0, 4);
     }
 
-    public get openAlerts(): number {
-        return this.overview?.openAlerts ?? 0;
+    public get canWrite(): boolean {
+        return this.authService.hasRole('OPERATOR');
+    }
+
+    public get issueCount(): number {
+        const stats = this.overview?.stats.devices;
+        return stats ? stats.error + stats.unreachable : 0;
+    }
+
+    public get attentionDevices(): DeviceInfoFragment[] {
+        const priority: Partial<Record<DeviceStatus, number>> = {
+            [DeviceStatus.Error]: 0,
+            [DeviceStatus.Unreachable]: 1,
+        };
+        return [...(this.overview?.devices ?? [])]
+            .filter((device) => device.status in priority)
+            .sort(
+                (a, b) =>
+                    priority[a.status]! - priority[b.status]! ||
+                    a.name.localeCompare(b.name)
+            )
+            .slice(0, 4);
+    }
+
+    public get recentWidgets(): WidgetInfoFragment[] {
+        return [...(this.overview?.widgets ?? [])]
+            .sort(
+                (a, b) =>
+                    this.timeOf(b.updatedAt ?? b.createdAt) -
+                    this.timeOf(a.updatedAt ?? a.createdAt)
+            )
+            .slice(0, 3);
+    }
+
+    public get activeDevicePercent(): number {
+        const stats = this.overview?.stats.devices;
+        return stats?.total
+            ? Math.round((stats.active / stats.total) * 100)
+            : 0;
+    }
+
+    public deviceShare(count: number): number {
+        const total = this.overview?.stats.devices.total ?? 0;
+        return total ? (count / total) * 100 : 0;
     }
 
     private timeOf(value: unknown): number {
@@ -84,26 +136,35 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
 
     private load(initial: boolean): void {
+        if (this.isRefreshing) return;
+        this.isRefreshing = true;
         if (initial) {
             this.isInitialLoading = true;
         }
         this.error = null;
+        this.cdr.markForCheck();
 
         this.dashboardService
             .getOverview()
-            .pipe(takeUntil(this.destroy$))
+            .pipe(
+                takeUntil(this.destroy$),
+                finalize(() => {
+                    this.isRefreshing = false;
+                    this.isInitialLoading = false;
+                    this.cdr.markForCheck();
+                })
+            )
             .subscribe({
                 next: (overview) => {
                     this.overview = overview;
                     this.isInitialLoading = false;
                     this.lastUpdated = new Date();
+                    this.refreshFailed = false;
                     this.cdr.markForCheck();
                 },
-                error: (err) => {
-                    console.error('Failed to load dashboard overview:', err);
-                    // Only surface a blocking error on the first load; a failed
-                    // background refresh leaves the last-known data in place.
-                    if (initial) {
+                error: () => {
+                    this.refreshFailed = true;
+                    if (!this.overview) {
                         this.error =
                             'Failed to load dashboard data. Please try again.';
                     }
@@ -118,7 +179,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     private startAutoRefresh(): void {
         const visibility$ = fromEvent(document, 'visibilitychange');
 
-        this.pollSub = merge(timer(REFRESH_INTERVAL_MS, REFRESH_INTERVAL_MS), visibility$)
+        merge(timer(REFRESH_INTERVAL_MS, REFRESH_INTERVAL_MS), visibility$)
             .pipe(
                 filter(() => document.visibilityState === 'visible'),
                 takeUntil(this.destroy$)
@@ -150,7 +211,7 @@ export class HomeComponent implements OnInit, OnDestroy {
                             devices: this.dashboardService.deviceStats(devices),
                         },
                     };
-                    this.lastUpdated = new Date();
+                    // A device event does not make widget/alert counts fresh.
                     this.cdr.markForCheck();
                 },
                 error: () => {
@@ -161,14 +222,6 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     public refresh(): void {
         this.load(this.overview === null);
-    }
-
-    public navigateTo(path: string, queryParams?: Record<string, string>): void {
-        this.router.navigate([path], queryParams ? { queryParams } : undefined);
-    }
-
-    public trackByDeviceId(_index: number, device: DeviceInfoFragment): string {
-        return device.id;
     }
 
     public statusConfig(status: string): StatusConfig {
